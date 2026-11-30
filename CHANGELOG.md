@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow agents` takes `--csv` and `-o, --out <file>` to print or save the per-agent rows as
+  CSV, like `shadow tools` and `shadow models`.
 - `GET /stats/agents` takes `format=csv` and answers the per-agent rows as a spreadsheet, as
   the tool and model usage endpoints do, so a week's failure and cost figures per agent can
   go into a report as they are.

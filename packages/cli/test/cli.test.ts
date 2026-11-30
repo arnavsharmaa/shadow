@@ -3131,6 +3131,43 @@ describe("shadow cli", () => {
     expect(api.captured.out.at(-1)).toBe(modelsCsv.replace(/\r\n$/, ""));
   });
 
+  it("exports per-agent statistics as CSV", async () => {
+    const header =
+      "agentSlug,agentName,projectSlug,projectName,traces,completed,failed,running," +
+      "policyViolations,toolErrors,avgDurationMs,p95DurationMs,totalEstimatedCost," +
+      "avgEstimatedCost,totalTokens,lastStartedAt\r\n";
+    const agentsCsv =
+      header +
+      "refund-agent,Refund Agent,support-agent,Support,12,9,3,0,2,1,4210,6100,0.0576,0.0048,7476,2026-09-10T08:00:00.000Z\r\n" +
+      "triage-agent,Triage Agent,support-agent,Support,4,4,0,0,0,0,,,0,,0,2026-09-09T08:00:00.000Z\r\n";
+    let csv = agentsCsv;
+    const api = fakeApi({
+      "GET /api/v1/stats/agents": () => ({ body: csv, raw: true, contentType: "text/csv" }),
+    });
+    const params = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+
+    // The filters travel with the format, and the document is printed as it came.
+    expect(await runWith(api, ["agents", "--csv", "--project", "support-agent"])).toBe(0);
+    expect(params()).toEqual({ project: "support-agent", format: "csv" });
+    expect(api.captured.calls.at(-1)?.headers?.accept).toBe("text/csv");
+    expect(api.captured.out).toEqual([agentsCsv.replace(/\r\n$/, "")]);
+
+    // --out alone means CSV: the file is written byte for byte and the rows are counted.
+    const dir = await mkdtemp(path.join(tmpdir(), "shadow-cli-agents-"));
+    const file = path.join(dir, "agents.csv");
+    expect(await runWith(api, ["agents", "--from", "2026-09-01T00:00:00Z", "-o", file])).toBe(0);
+    expect(params()).toEqual({ from: "2026-09-01T00:00:00.000Z", format: "csv" });
+    expect(await readFile(file, "utf8")).toBe(agentsCsv);
+    expect(api.captured.out.at(-1)).toBe(`wrote 2 rows to ${file}`);
+
+    // No trace in range: the header alone, and a count of zero rather than "no traces".
+    csv = header;
+    expect(await runWith(api, ["agents", "--out", file])).toBe(0);
+    expect(await readFile(file, "utf8")).toBe(header);
+    expect(api.captured.out.at(-1)).toBe(`wrote 0 rows to ${file}`);
+  });
+
   it("exports the traces a set of filters matches", async () => {
     const bundleOf = (id: string) => ({ format: "shadow.trace", trace: { id }, events: [] });
     const api = fakeApi({

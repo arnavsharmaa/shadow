@@ -184,7 +184,8 @@ Sorted by trace count, then slug. Computed from the stored trace metrics, so the
 constant in the number of events. `format=csv` answers the same rows as a spreadsheet
 (`shadow-agent-stats.csv`: one column per field except the internal `agentId`, an empty cell
 where an average is `null`, the header alone when no trace is in range).
-CLI: `shadow agents --from 7d`.
+CLI: `shadow agents [--project] [--from] [--to] [--csv | --out <file>]`, for example
+`shadow agents --from 7d`.
 
 ### `GET /api/v1/stats/models?from=&to=&project=&agent=&collection=`
 
