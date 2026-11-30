@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow traces list --csv`, `shadow traces inspect --csv` and `shadow audit --csv` say on
+  stderr when the API stopped the CSV at its row limit (`x-shadow-truncated`), with the
+  number of rows written, instead of leaving a cut file looking complete.
 - The explorer's "Export bundles" button downloads every trace the current filters match
   (the newest 500) as one newline-delimited file of bundles, without ticking rows page by
   page, and says when the filters match more than it exported.

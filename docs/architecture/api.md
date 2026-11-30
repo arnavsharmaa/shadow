@@ -271,7 +271,9 @@ eventCount, modelCalls, toolCalls, toolErrors, inputTokens, outputTokens, totalT
 estimatedCost, currency, branchCount, tags, metadata`, with tags space separated and metadata
 as JSON), following the cursors server-side in the listing's order up to 10,000 rows;
 `x-shadow-truncated: true` says the cap was hit. CLI: `shadow traces list --csv [--out <file>]`
-with the usual filters; the explorer's Download CSV link carries the current filters.
+with the usual filters; the explorer's Download CSV link carries the current filters. The
+CLI's CSV exports (this one, a branch's events and the audit log) say on stderr when the cap
+was hit and how many rows were written.
 
 ### `GET /api/v1/traces/summary`
 

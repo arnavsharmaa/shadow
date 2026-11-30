@@ -93,6 +93,17 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     });
   };
   const json = (value: unknown) => out(JSON.stringify(value, null, 2));
+  /**
+   * Says when the API stopped a CSV at its row limit, so the file is not taken for all of it.
+   * On stderr: the rows on stdout stay a clean spreadsheet.
+   */
+  const warnIfCut = (headers: Headers, text: string, noun: string) => {
+    if (headers.get("x-shadow-truncated") !== "true") return;
+    const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
+    err(
+      `the CSV holds the first ${rows} ${noun} only: more match than the API puts in one file; narrow the filters to get the rest`,
+    );
+  };
 
   const printComparison = (comparison: Comparison) => {
     const r = comparison.result;
@@ -372,12 +383,13 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           if (value !== undefined) query[key] = value;
         }
         if (opts.csv || opts.out) {
-          const { bytes } = await api.download(
+          const { bytes, headers } = await api.download(
             "/api/v1/traces",
             { ...query, format: "csv" },
             "text/csv",
           );
           const text = new TextDecoder().decode(bytes);
+          warnIfCut(headers, text, "traces");
           if (opts.out) {
             await writeFile(opts.out, text, "utf8");
             const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
@@ -459,7 +471,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         );
         const branchId = opts.branch ?? detail.trace.rootBranchId;
         if (opts.csv || opts.out) {
-          const { bytes } = await api.download(
+          const { bytes, headers } = await api.download(
             `/api/v1/traces/${encodeURIComponent(traceId)}/events`,
             {
               branchId,
@@ -471,6 +483,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
             "text/csv",
           );
           const text = new TextDecoder().decode(bytes);
+          warnIfCut(headers, text, "events");
           if (opts.out) {
             await writeFile(opts.out, text, "utf8");
             const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
@@ -3243,12 +3256,13 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         out?: string;
       }) => {
         if (opts.csv || opts.out) {
-          const { bytes } = await client().download(
+          const { bytes, headers } = await client().download(
             "/api/v1/audit",
             { traceId: opts.trace, action: opts.action, actor: opts.by, format: "csv" },
             "text/csv",
           );
           const text = new TextDecoder().decode(bytes);
+          warnIfCut(headers, text, "audit entries");
           if (opts.out) {
             await writeFile(opts.out, text, "utf8");
             const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;

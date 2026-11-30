@@ -1996,6 +1996,51 @@ describe("shadow cli", () => {
     expect(await readFile(file, "utf8")).toBe(csv);
   });
 
+  it("says when a CSV export stopped at the API's row limit", async () => {
+    const sheet = (csv: string, truncated: string) => () => ({
+      body: csv,
+      raw: true,
+      contentType: "text/csv",
+      headers: { "x-shadow-truncated": truncated },
+    });
+    const tracesCsv = "id,name\r\ntrc_1,a\r\ntrc_2,b\r\n";
+    const eventsCsv = "sequence,eventType\r\n0,trace.started\r\n";
+    const auditCsv = "at,actor,action\r\n2026-10-04T09:00:00.000Z,arnav,fork.created\r\n";
+    const cut = fakeApi({
+      "GET /api/v1/traces": sheet(tracesCsv, "true"),
+      "GET /api/v1/traces/trc_1": () => ({ body: { trace, branches: [branch] } }),
+      "GET /api/v1/traces/trc_1/events": sheet(eventsCsv, "true"),
+      "GET /api/v1/audit": sheet(auditCsv, "true"),
+    });
+    const note = (rows: string) =>
+      `the CSV holds the first ${rows} only: more match than the API puts in one file; narrow the filters to get the rest`;
+
+    // The note goes to stderr; stdout is the spreadsheet and nothing else.
+    expect(await runWith(cut, ["traces", "list", "--csv"])).toBe(0);
+    expect(cut.captured.err).toEqual([note("2 traces")]);
+    expect(cut.captured.out).toEqual([tracesCsv.replace(/\r\n$/, "")]);
+    expect(await runWith(cut, ["traces", "inspect", "trc_1", "--csv"])).toBe(0);
+    expect(cut.captured.err.at(-1)).toBe(note("1 events"));
+    expect(await runWith(cut, ["audit", "--csv"])).toBe(0);
+    expect(cut.captured.err.at(-1)).toBe(note("1 audit entries"));
+
+    // Written to a file, the note still appears next to the line saying what was written.
+    const dir = await mkdtemp(path.join(tmpdir(), "shadow-cli-cut-"));
+    const file = path.join(dir, "traces.csv");
+    expect(await runWith(cut, ["traces", "list", "--out", file])).toBe(0);
+    expect(cut.captured.out.at(-1)).toBe(`wrote 2 traces to ${file}`);
+    expect(cut.captured.err).toHaveLength(4);
+
+    // A complete export, or an API that says nothing, is not commented on.
+    const whole = fakeApi({
+      "GET /api/v1/traces": sheet(tracesCsv, "false"),
+      "GET /api/v1/audit": () => ({ body: auditCsv, raw: true, contentType: "text/csv" }),
+    });
+    expect(await runWith(whole, ["traces", "list", "--csv"])).toBe(0);
+    expect(await runWith(whole, ["audit", "--csv"])).toBe(0);
+    expect(whole.captured.err).toEqual([]);
+  });
+
   it("exports a branch's events as CSV", async () => {
     const csv =
       "sequence,timestamp,eventType,name\r\n0,2026-09-01T09:12:04.000Z,trace.started,x\r\n";
