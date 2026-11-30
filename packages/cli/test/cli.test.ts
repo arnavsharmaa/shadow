@@ -3351,6 +3351,77 @@ describe("shadow cli", () => {
     );
   });
 
+  it("limits a tagging or collecting by filter and says when more traces matched", async () => {
+    const answering = (truncated: boolean) =>
+      fakeApi({
+        "POST /api/v1/traces/tags": () => ({
+          body: { matched: 2, truncated, updated: ["trc_9", "trc_8"], missing: [] },
+        }),
+        "POST /api/v1/collections/incident-9/traces": () => ({
+          body: {
+            collection: { id: "col_9", name: "incident-9", traceCount: 2 },
+            added: ["trc_9", "trc_8"],
+            missing: [],
+            matched: 2,
+            truncated,
+          },
+        }),
+      });
+    const tagging = ["traces", "tag", "triage", "--status", "failed"];
+    const adding = ["collections", "add", "incident-9", "--status", "failed"];
+    const raise =
+      "more traces match than the 2 selected (the newest); narrow the filters to reach the rest or raise --limit (up to 500)";
+
+    // The limit travels next to the selection; a cut is said on stderr after the change.
+    const cut = answering(true);
+    expect(await runWith(cut, [...tagging, "--limit", "2"])).toBe(0);
+    expect(cut.captured.calls.at(-1)?.body).toEqual({
+      traceIds: [],
+      query: { status: "failed" },
+      limit: 2,
+      add: ["triage"],
+    });
+    expect(cut.captured.err).toEqual([raise]);
+    expect(cut.captured.out.at(-1)).toBe("tagged 2 trace(s) with triage (2 matched the filters)");
+    expect(await runWith(cut, [...adding, "--limit", "2"])).toBe(0);
+    expect(cut.captured.calls.at(-1)?.body).toEqual({
+      traceIds: [],
+      query: { status: "failed" },
+      limit: 2,
+    });
+    expect(cut.captured.err).toEqual([raise, raise]);
+
+    // Without --limit the API's own cap was hit, and raising it is not on offer.
+    const capped = answering(true);
+    expect(await runWith(capped, tagging)).toBe(0);
+    expect(capped.captured.calls.at(-1)?.body).not.toHaveProperty("limit");
+    expect(capped.captured.err).toEqual([
+      "more traces match than the 2 selected (the newest); narrow the filters to reach the rest",
+    ]);
+    // --json prints the API's answer alone; the note stays on stderr.
+    expect(await runWith(capped, [...adding, "--json"])).toBe(0);
+    expect(JSON.parse(capped.captured.out.at(-1) ?? "{}")).toMatchObject({ truncated: true });
+    expect(capped.captured.err).toHaveLength(2);
+
+    // A whole selection is not commented on.
+    const whole = answering(false);
+    expect(await runWith(whole, [...tagging, "--limit", "50"])).toBe(0);
+    expect(await runWith(whole, [...adding, "--limit", "50"])).toBe(0);
+    expect(whole.captured.err).toEqual([]);
+
+    // A limit caps what filters match: on ids alone, or beyond the API's cap, nothing is sent.
+    const refused = answering(false);
+    expect(await runWith(refused, ["traces", "tag", "x", "--id", "trc_1", "--limit", "5"])).toBe(2);
+    expect(
+      await runWith(refused, ["collections", "add", "incident-9", "trc_1", "--limit", "5"]),
+    ).toBe(2);
+    expect(refused.captured.err.join("\n")).toContain("--limit caps the traces filters match");
+    expect(await runWith(refused, [...tagging, "--limit", "501"])).toBe(2);
+    expect(await runWith(refused, [...adding, "--limit", "501"])).toBe(2);
+    expect(refused.captured.err.join("\n")).toContain("--limit: at most 500 traces per call");
+    expect(refused.captured.calls).toHaveLength(0);
+  });
+
   it("pauses and resumes alert rules by name or id", async () => {
     const rule = {
       id: "alr_9",

@@ -413,7 +413,8 @@ through, the ids whose tags were edited, and the named ids that do not exist. Ta
 `PATCH /traces/:traceId`, and a call that changed something is audited as `traces.tagged`.
 CLI: `shadow traces tag triage --agent refund-agent --status failed`, or
 `shadow traces tag triage --remove --id <traceId>`. The command takes the list's filters,
-`--meta key=value` and `--collection <name>` included.
+`--meta key=value` and `--collection <name>` included, and `--limit <n>` for the newest few
+of the matches; it says on stderr when more traces matched than were tagged.
 
 ### `GET /api/v1/traces/:traceId`
 
@@ -829,7 +830,8 @@ the matches are added at most. Returns `{ collection, added, missing, matched, t
 traces already in the collection are left alone, unknown ids are reported in `missing`
 instead of failing the call, `matched` is how many traces the selection added, and
 `truncated` is `true` when it matched more than `limit` let through. CLI: `shadow collections add <name> [ids...] [--agent …
---status … --from 7d …]`, which creates the collection when it does not exist.
+--status … --from 7d …] [--limit <n>]`, which creates the collection when it does not exist
+and says on stderr when more traces matched than were added.
 
 ### `DELETE /api/v1/collections/:collection/traces/:traceId`
 

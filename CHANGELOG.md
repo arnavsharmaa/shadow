@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow traces tag` and `shadow collections add` take `--limit <n>` to act on the newest
+  `n` of the traces the filters match, and say on stderr when more traces matched than were
+  tagged or added instead of stopping at 500 without a word.
 - `POST /traces/tags` and `POST /collections/:collection/traces` take `limit` (1 to 500) to
   act on only the newest few of the traces a `query` matches, and answer `truncated: true`
   when more traces matched than were tagged or added, as the bulk export does. A cut tagging

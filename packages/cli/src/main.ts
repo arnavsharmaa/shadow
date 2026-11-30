@@ -110,6 +110,33 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
     out(`wrote ${rows} row${rows === 1 ? "" : "s"} to ${file}`);
   };
+  /**
+   * Checks a --limit on traces that are tagged or collected: it caps what the filters match,
+   * so it needs filters, and the API takes 500 at most.
+   */
+  const selectionLimit = (limit: number | undefined, hasFilters: boolean) => {
+    if (limit === undefined) return;
+    if (limit > SELECTION_LIMIT) {
+      throw new CliError(`--limit: at most ${SELECTION_LIMIT} traces per call`, EXIT.usage);
+    }
+    if (!hasFilters) {
+      throw new CliError(
+        "--limit caps the traces filters match: add a filter such as --agent or --status",
+        EXIT.usage,
+      );
+    }
+  };
+  /** Says when a selection was cut at its limit, so a partial change is not taken for all. */
+  const warnIfSelectionCut = (
+    result: { truncated?: boolean; matched?: number },
+    limit: number | undefined,
+  ) => {
+    if (!result.truncated) return;
+    const cap = limit ?? SELECTION_LIMIT;
+    err(
+      `more traces match than the ${result.matched ?? cap} selected (the newest); narrow the filters to reach the rest${cap < SELECTION_LIMIT ? ` or raise --limit (up to ${SELECTION_LIMIT})` : ""}`,
+    );
+  };
   const warnIfCut = (headers: Headers, text: string, noun: string) => {
     if (headers.get("x-shadow-truncated") !== "true") return;
     const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
@@ -752,8 +779,8 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         if (opts.minDuration !== undefined) selection.minDurationMs = opts.minDuration;
         if (opts.collection) selection.collection = opts.collection;
         if (opts.meta) selection.meta = opts.meta;
-        if (opts.limit !== undefined && opts.limit > EXPORT_LIMIT) {
-          throw new CliError(`--limit: at most ${EXPORT_LIMIT} traces per export`, EXIT.usage);
+        if (opts.limit !== undefined && opts.limit > SELECTION_LIMIT) {
+          throw new CliError(`--limit: at most ${SELECTION_LIMIT} traces per export`, EXIT.usage);
         }
         // A limit on its own is a selection too: the newest traces, whatever they are.
         const hasSelection = Object.keys(selection).length > 0 || opts.limit !== undefined;
@@ -782,9 +809,9 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           if (hasSelection && lines.length === 0) return out("no traces match");
           // On stderr, so a piped export stays one bundle per line.
           if (headers.get("x-shadow-truncated") === "true") {
-            const cap = opts.limit ?? EXPORT_LIMIT;
+            const cap = opts.limit ?? SELECTION_LIMIT;
             err(
-              `more traces match than the ${cap} exported (the newest); narrow the filters${cap < EXPORT_LIMIT ? ` or raise --limit (up to ${EXPORT_LIMIT})` : ""}`,
+              `more traces match than the ${cap} exported (the newest); narrow the filters${cap < SELECTION_LIMIT ? ` or raise --limit (up to ${SELECTION_LIMIT})` : ""}`,
             );
           }
           // The API names the ids it could not find. Without that header only an export by id
@@ -1423,6 +1450,11 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       "--meta <key=value>",
       "metadata entry to match exactly; a bare key matches its presence",
     )
+    .option(
+      "--limit <n>",
+      "tag at most this many of the traces the filters match, newest first (1-500)",
+      positiveInt,
+    )
     .option("--json", "print JSON")
     .action(
       async (
@@ -1444,6 +1476,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           minDuration?: number;
           collection?: string;
           meta?: string;
+          limit?: number;
           json?: boolean;
         },
       ) => {
@@ -1464,6 +1497,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         if (opts.meta) selection.meta = opts.meta;
         const hasSelection = Object.keys(selection).length > 0;
         const traceIds = opts.id ?? [];
+        selectionLimit(opts.limit, hasSelection);
         if (traceIds.length === 0 && !hasSelection) {
           throw new CliError(
             "say which traces: --id, filters such as --agent or --status, or both",
@@ -1472,13 +1506,16 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         }
         const result = await client().post<{
           matched: number;
+          truncated?: boolean;
           updated: string[];
           missing: string[];
         }>("/api/v1/traces/tags", {
           traceIds,
           ...(hasSelection ? { query: selection } : {}),
+          ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
           ...(opts.remove ? { remove: tags } : { add: tags }),
         });
+        warnIfSelectionCut(result, opts.limit);
         if (opts.json) return json(result);
         const matched = hasSelection ? ` (${result.matched} matched the filters)` : "";
         out(
@@ -2012,6 +2049,11 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       "--meta <key=value>",
       "metadata entry to match exactly; a bare key matches its presence",
     )
+    .option(
+      "--limit <n>",
+      "add at most this many of the traces the filters match, newest first (1-500)",
+      positiveInt,
+    )
     .option("--json", "print JSON")
     .action(
       async (
@@ -2032,6 +2074,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           minDuration?: number;
           collection?: string;
           meta?: string;
+          limit?: number;
           json?: boolean;
         },
       ) => {
@@ -2057,17 +2100,24 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
             EXIT.usage,
           );
         }
-        const body = { traceIds, ...(hasSelection ? { query: selection } : {}) };
+        selectionLimit(opts.limit, hasSelection);
+        const body = {
+          traceIds,
+          ...(hasSelection ? { query: selection } : {}),
+          ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+        };
         const api = client();
         const path = `/api/v1/collections/${encodeURIComponent(collection)}/traces`;
-        let result: CollectionChange & { matched?: number };
+        type Added = CollectionChange & { matched?: number; truncated?: boolean };
+        let result: Added;
         try {
-          result = await api.post<CollectionChange & { matched?: number }>(path, body);
+          result = await api.post<Added>(path, body);
         } catch (error) {
           if (!(error instanceof CliError && error.status === 404)) throw error;
           await api.post<CollectionChange>("/api/v1/collections", { name: collection });
-          result = await api.post<CollectionChange & { matched?: number }>(path, body);
+          result = await api.post<Added>(path, body);
         }
+        warnIfSelectionCut(result, opts.limit);
         if (opts.json) return json(result);
         out(
           `added ${result.added.length} trace(s)${hasSelection ? ` (${result.matched ?? 0} matched the filters)` : ""} to ${result.collection.name}; it now holds ${result.collection.traceCount}`,
@@ -4349,8 +4399,8 @@ function nonNegative(value: string): number {
   return n;
 }
 
-/** Traces one export takes from a selection at most, as the API caps it. */
-const EXPORT_LIMIT = 500;
+/** Traces one call takes from a selection at most, as the API caps it. */
+const SELECTION_LIMIT = 500;
 const GROUP_DIMENSIONS = ["agent", "project", "status", "outcome", "tag", "day"];
 
 /** Commander parser for `--by`: what a summary can be broken down by. */
