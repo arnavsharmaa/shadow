@@ -3092,6 +3092,45 @@ describe("shadow cli", () => {
     expect(params()).toEqual({});
   });
 
+  it("exports tool and model usage as CSV", async () => {
+    const toolsCsv =
+      "tool,calls,traces,errors,blocked,errorRate,avgDurationMs,p95DurationMs,estimatedCost,lastUsedAt\r\n" +
+      "refund_order,4,3,1,1,0.25,120,300,0,2026-11-20T10:00:00.000Z\r\n" +
+      "read_customer,3,3,0,0,0,40,60,0,2026-11-20T09:59:00.000Z\r\n";
+    const modelsCsv =
+      "provider,model,calls,traces,inputTokens,outputTokens,totalTokens,estimatedCost,pricedCalls,lastUsedAt\r\n" +
+      "anthropic,claude-sonnet-4-5,6,3,1200,300,1500,0.0081,6,2026-11-20T10:00:00.000Z\r\n";
+    const api = fakeApi({
+      "GET /api/v1/stats/tools": () => ({ body: toolsCsv, raw: true, contentType: "text/csv" }),
+      "GET /api/v1/stats/models": () => ({ body: modelsCsv, raw: true, contentType: "text/csv" }),
+    });
+    const params = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+
+    // The filters travel with the format, and the document is printed as it came.
+    expect(await runWith(api, ["tools", "--csv", "--outcome", "policy_violation"])).toBe(0);
+    expect(params()).toEqual({ outcome: "policy_violation", format: "csv" });
+    expect(api.captured.calls.at(-1)?.headers?.accept).toBe("text/csv");
+    expect(api.captured.out).toEqual([toolsCsv.replace(/\r\n$/, "")]);
+
+    // --out writes the file byte for byte and says how many rows it holds.
+    const dir = await mkdtemp(path.join(tmpdir(), "shadow-cli-usage-"));
+    const toolsFile = path.join(dir, "tools.csv");
+    expect(await runWith(api, ["tools", "--agent", "refund-agent", "-o", toolsFile])).toBe(0);
+    expect(params()).toEqual({ agent: "refund-agent", format: "csv" });
+    expect(await readFile(toolsFile, "utf8")).toBe(toolsCsv);
+    expect(api.captured.out.at(-1)).toBe(`wrote 2 rows to ${toolsFile}`);
+
+    const modelsFile = path.join(dir, "models.csv");
+    expect(await runWith(api, ["models", "--status", "failed", "--out", modelsFile])).toBe(0);
+    expect(params()).toEqual({ status: "failed", format: "csv" });
+    expect(api.captured.calls.at(-1)?.url).toContain("/api/v1/stats/models");
+    expect(await readFile(modelsFile, "utf8")).toBe(modelsCsv);
+    expect(api.captured.out.at(-1)).toBe(`wrote 1 row to ${modelsFile}`);
+    expect(await runWith(api, ["models", "--csv"])).toBe(0);
+    expect(api.captured.out.at(-1)).toBe(modelsCsv.replace(/\r\n$/, ""));
+  });
+
   it("exports the traces a set of filters matches", async () => {
     const bundleOf = (id: string) => ({ format: "shadow.trace", trace: { id }, events: [] });
     const api = fakeApi({

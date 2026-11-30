@@ -189,7 +189,8 @@ come from the response that answered each request; `pricedCalls` below `calls` m
 responses had no price, so the model should be added with `SHADOW_PRICING_FILE`.
 `format=csv` answers the same rows as a spreadsheet (`shadow-model-usage.csv`, one column per
 field). CLI:
-`shadow models [--project] [--agent] [--collection] [--status] [--outcome] [--from] [--to]`; the Overview page lists the models of
+`shadow models [--project] [--agent] [--collection] [--status] [--outcome] [--from] [--to]
+[--csv | --out <file>]`; the Overview page lists the models of
 its window.
 
 ### `GET /api/v1/stats/tools?from=&to=&project=&agent=&collection=`
@@ -205,7 +206,7 @@ and model usage can be compared. They also take `status=` and `outcome=` (an out
 `/stats/tools?outcome=policy_violation` shows which tools the violating runs called and which
 calls were blocked. `format=csv` answers the rows as a spreadsheet (`shadow-tool-usage.csv`,
 one column per field, the header alone when nothing was called). CLI: `shadow tools [--project] [--agent] [--collection] [--status]
-[--outcome] [--from] [--to]`; the Overview page lists the tools of its window, each linking to
+[--outcome] [--from] [--to] [--csv | --out <file>]`; the Overview page lists the tools of its window, each linking to
 the explorer filtered by that tool, and each error count to the traces in which it failed; the
 Agents page lists an agent's tools under its trend.
 

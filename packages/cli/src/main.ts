@@ -97,6 +97,19 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
    * Says when the API stopped a CSV at its row limit, so the file is not taken for all of it.
    * On stderr: the rows on stdout stay a clean spreadsheet.
    */
+  /** Usage rows as the API's CSV: on stdout, or in a file with a line saying how many rows. */
+  const usageCsv = async (
+    path: string,
+    filters: Record<string, string | undefined>,
+    file: string | undefined,
+  ) => {
+    const { bytes } = await client().download(path, { ...filters, format: "csv" }, "text/csv");
+    const text = new TextDecoder().decode(bytes);
+    if (!file) return out(text.replace(/\r\n$/, ""));
+    await writeFile(file, text, "utf8");
+    const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
+    out(`wrote ${rows} row${rows === 1 ? "" : "s"} to ${file}`);
+  };
   const warnIfCut = (headers: Headers, text: string, noun: string) => {
     if (headers.get("x-shadow-truncated") !== "true") return;
     const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
@@ -2534,6 +2547,8 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     )
     .option("--to <cutoff>", "traces started at or before", cutoff)
     .option("--json", "print JSON")
+    .option("--csv", "print the rows as CSV (for spreadsheets)")
+    .option("-o, --out <file>", "write the CSV to a file instead of stdout (implies --csv)")
     .action(
       async (opts: {
         project?: string;
@@ -2544,7 +2559,19 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         from?: string;
         to?: string;
         json?: boolean;
+        csv?: boolean;
+        out?: string;
       }) => {
+        const filters = {
+          project: opts.project,
+          agent: opts.agent,
+          collection: opts.collection,
+          status: opts.status,
+          outcome: opts.outcome,
+          from: opts.from,
+          to: opts.to,
+        };
+        if (opts.csv || opts.out) return usageCsv("/api/v1/stats/models", filters, opts.out);
         const stats = await client().get<{
           items: {
             provider: string;
@@ -2558,15 +2585,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
             pricedCalls: number;
             lastUsedAt: string | null;
           }[];
-        }>("/api/v1/stats/models", {
-          project: opts.project,
-          agent: opts.agent,
-          collection: opts.collection,
-          status: opts.status,
-          outcome: opts.outcome,
-          from: opts.from,
-          to: opts.to,
-        });
+        }>("/api/v1/stats/models", filters);
         if (opts.json) return json(stats);
         if (stats.items.length === 0) return out("no model calls in range");
         out(
@@ -2740,6 +2759,8 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     )
     .option("--to <cutoff>", "traces started at or before", cutoff)
     .option("--json", "print JSON")
+    .option("--csv", "print the rows as CSV (for spreadsheets)")
+    .option("-o, --out <file>", "write the CSV to a file instead of stdout (implies --csv)")
     .action(
       async (opts: {
         project?: string;
@@ -2750,7 +2771,19 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         from?: string;
         to?: string;
         json?: boolean;
+        csv?: boolean;
+        out?: string;
       }) => {
+        const filters = {
+          project: opts.project,
+          agent: opts.agent,
+          collection: opts.collection,
+          status: opts.status,
+          outcome: opts.outcome,
+          from: opts.from,
+          to: opts.to,
+        };
+        if (opts.csv || opts.out) return usageCsv("/api/v1/stats/tools", filters, opts.out);
         const stats = await client().get<{
           items: {
             tool: string;
@@ -2764,15 +2797,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
             estimatedCost: number;
             lastUsedAt: string | null;
           }[];
-        }>("/api/v1/stats/tools", {
-          project: opts.project,
-          agent: opts.agent,
-          collection: opts.collection,
-          status: opts.status,
-          outcome: opts.outcome,
-          from: opts.from,
-          to: opts.to,
-        });
+        }>("/api/v1/stats/tools", filters);
         if (opts.json) return json(stats);
         if (stats.items.length === 0) return out("no tool calls in range");
         out(

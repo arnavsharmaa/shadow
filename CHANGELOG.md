@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow tools` and `shadow models` take `--csv` and `-o, --out <file>` to print or save the
+  usage rows as CSV, with the same filters as the table.
 - `GET /stats/tools` and `GET /stats/models` take `format=csv` and answer the usage rows as
   a spreadsheet, with the same filters and order as the JSON, so a week's tool errors or
   model spend can go into a report without reshaping JSON.
