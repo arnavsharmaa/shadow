@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/agents` takes `format=csv` and answers the per-agent rows as a spreadsheet, as
+  the tool and model usage endpoints do, so a week's failure and cost figures per agent can
+  go into a report as they are.
 - `shadow traces tag` and `shadow collections add` take `--limit <n>` to act on the newest
   `n` of the traces the filters match, and say on stderr when more traces matched than were
   tagged or added instead of stopping at 500 without a word.

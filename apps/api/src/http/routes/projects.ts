@@ -8,6 +8,7 @@ import {
   modelStats,
   overview,
   toolStats,
+  type AgentStats,
   type ModelStats,
   type ToolStats,
 } from "../../services/stats.js";
@@ -18,6 +19,10 @@ const agentStatsQuerySchema = z.object({
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
   project: z.string().max(64).optional(),
+});
+const agentListQuerySchema = agentStatsQuerySchema.extend({
+  /** `csv` answers the rows as a spreadsheet instead of JSON. */
+  format: z.enum(["json", "csv"]).default("json"),
 });
 
 const usageQuerySchema = agentStatsQuerySchema.extend({
@@ -33,6 +38,24 @@ const usageQuerySchema = agentStatsQuerySchema.extend({
 });
 
 /** The columns of the usage CSVs: the fields of a row, in the order the JSON documents them. */
+const AGENT_CSV_COLUMNS = [
+  "agentSlug",
+  "agentName",
+  "projectSlug",
+  "projectName",
+  "traces",
+  "completed",
+  "failed",
+  "running",
+  "policyViolations",
+  "toolErrors",
+  "avgDurationMs",
+  "p95DurationMs",
+  "totalEstimatedCost",
+  "avgEstimatedCost",
+  "totalTokens",
+  "lastStartedAt",
+] as const satisfies readonly (keyof AgentStats)[];
 const MODEL_CSV_COLUMNS = [
   "provider",
   "model",
@@ -107,12 +130,16 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
   /** Per-agent volume, failure, policy-violation, latency, cost and token aggregates. */
   app.get(
     "/stats/agents",
-    { schema: { tags: ["projects"], querystring: agentStatsQuerySchema } },
-    async (request) => ({
-      from: request.query.from ?? null,
-      to: request.query.to ?? null,
-      items: await agentStats(app.services, request.query),
-    }),
+    { schema: { tags: ["projects"], querystring: agentListQuerySchema } },
+    async (request, reply) => {
+      const items = await agentStats(app.services, request.query);
+      if (request.query.format === "csv") {
+        reply.header("content-type", "text/csv; charset=utf-8");
+        reply.header("content-disposition", 'attachment; filename="shadow-agent-stats.csv"');
+        return reply.send(usageCsv(AGENT_CSV_COLUMNS, items));
+      }
+      return { from: request.query.from ?? null, to: request.query.to ?? null, items };
+    },
   );
 
   /** Model requests grouped by provider and model, with tokens and estimated cost. */

@@ -289,6 +289,68 @@ describe("usage by trace status and outcome", () => {
   });
 });
 
+describe("agent statistics as CSV", () => {
+  const rowsOf = (body: string) =>
+    body
+      .split("\r\n")
+      .filter((line) => line.length > 0)
+      .map((line) => line.split(","));
+
+  it("answers the agent rows as a spreadsheet, in the JSON's order and with its filters", async () => {
+    for (const filter of ["", "&project=support-agent", "&to=2030-01-01T00:00:00Z"]) {
+      const items = json<Response>(
+        await t.app.inject({ url: `/api/v1/stats/agents?format=json${filter}` }),
+      ).items;
+      const response = await t.app.inject({ url: `/api/v1/stats/agents?format=csv${filter}` });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers["content-type"]).toContain("text/csv");
+      expect(response.headers["content-disposition"]).toBe(
+        'attachment; filename="shadow-agent-stats.csv"',
+      );
+      const [header, ...rows] = rowsOf(response.body);
+      expect(header?.join(",")).toBe(
+        "agentSlug,agentName,projectSlug,projectName,traces,completed,failed,running," +
+          "policyViolations,toolErrors,avgDurationMs,p95DurationMs,totalEstimatedCost," +
+          "avgEstimatedCost,totalTokens,lastStartedAt",
+      );
+      expect(items.length, filter).toBeGreaterThan(0);
+      expect(rows.map((row) => `${row[2]}/${row[0]}`)).toEqual(
+        items.map((item) => `${item.projectSlug}/${item.agentSlug}`),
+      );
+      for (const [i, item] of items.entries()) {
+        expect(rows[i]?.[1]).toBe(item.agentName);
+        expect(rows[i]?.slice(4, 10).map(Number)).toEqual([
+          item.traces,
+          item.completed,
+          item.failed,
+          item.running,
+          item.policyViolations,
+          item.toolErrors,
+        ]);
+        // A missing average is an empty cell, not a zero.
+        expect(rows[i]?.[10]).toBe(item.avgDurationMs === null ? "" : String(item.avgDurationMs));
+        expect(Number(rows[i]?.[12])).toBeCloseTo(item.totalEstimatedCost);
+        expect(Number(rows[i]?.[14])).toBe(item.totalTokens);
+        expect(rows[i]?.[15]).toBe(item.lastStartedAt ?? "");
+      }
+    }
+  });
+
+  it("answers the header alone when no trace is in range, and refuses other formats", async () => {
+    const empty = await t.app.inject({
+      url: "/api/v1/stats/agents?from=2030-01-01T00:00:00Z&format=csv",
+    });
+    expect(empty.statusCode).toBe(200);
+    expect(rowsOf(empty.body)).toHaveLength(1);
+    expect((await t.app.inject({ url: "/api/v1/stats/agents?format=xml" })).statusCode).toBe(400);
+    // The trend of one agent has no spreadsheet form and keeps answering JSON.
+    const trend = await t.app.inject({
+      url: "/api/v1/stats/agents/refund-agent/timeseries?format=csv",
+    });
+    expect(trend.headers["content-type"]).toContain("application/json");
+  });
+});
+
 describe("GET /stats/agents", () => {
   it("aggregates the seeded traces per agent", async () => {
     const response = await t.app.inject({ method: "GET", url: "/api/v1/stats/agents" });
