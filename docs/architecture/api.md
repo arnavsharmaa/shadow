@@ -403,12 +403,13 @@ earlier than the cutoff and that match every given filter, oldest first, up to `
 
 ### `POST /api/v1/traces/tags`
 
-Adds or removes tags on many traces in one call. Body `{ traceIds?, query?, add?, remove? }`:
-`traceIds` (up to 500) names traces, `query` takes the trace list's filters and selects the
-newest 500 traces they match (as in `POST /collections/:collection/traces`), and at least one
-of the two is required, as is at least one of `add` and `remove` (up to 16 tags each). Returns
-`{ matched, updated, missing }`: how many traces the selection found, the ids whose tags were
-edited, and the named ids that do not exist. Tags stay de-duplicated and searchable as with
+Adds or removes tags on many traces in one call. Body `{ traceIds?, query?, limit?, add?,
+remove? }`: `traceIds` (up to 500) names traces, `query` takes the trace list's filters and
+selects the newest traces they match (as in `POST /collections/:collection/traces`; `limit`,
+1 to 500 and 500 by default, is how many), and at least one of the two is required, as is at
+least one of `add` and `remove` (up to 16 tags each). Returns `{ matched, truncated, updated,
+missing }`: how many traces the selection added, whether it matched more than `limit` let
+through, the ids whose tags were edited, and the named ids that do not exist. Tags stay de-duplicated and searchable as with
 `PATCH /traces/:traceId`, and a call that changed something is audited as `traces.tagged`.
 CLI: `shadow traces tag triage --agent refund-agent --status failed`, or
 `shadow traces tag triage --remove --id <traceId>`. The command takes the list's filters,
@@ -818,15 +819,16 @@ page has an Export link.
 
 ### `POST /api/v1/collections/:collection/traces`
 
-Body `{ traceIds?, query? }`, at least one of them. `traceIds` (up to 500) names traces; `query`
-takes the trace list's filters (`project`, `agent`, `status`, `outcome`, `tag`, `tool`,
-`toolError`, `q`, `from`, `to`, `minCost`, `minDurationMs`, `meta`, `collection`, without
-paging or sorting) and
-adds the newest 500 traces they match, the way the explorer lists them, so an incident's or an
-experiment's traces are collected by what they have in common rather than one id at a time.
-Returns `{ collection, added, missing, matched }`: traces already in the collection are left
-alone, unknown ids are reported in `missing` instead of failing the call, and `matched` is how
-many traces the selection found. CLI: `shadow collections add <name> [ids...] [--agent …
+Body `{ traceIds?, query?, limit? }`, at least one of the first two. `traceIds` (up to 500)
+names traces; `query` takes the trace list's filters (`project`, `agent`, `status`, `outcome`,
+`tag`, `tool`, `toolError`, `q`, `from`, `to`, `minCost`, `minDurationMs`, `meta`,
+`collection`, without paging or sorting) and adds the newest traces they match, the way the
+explorer lists them, so an incident's or an experiment's traces are collected by what they
+have in common rather than one id at a time. `limit` (1 to 500, default 500) is how many of
+the matches are added at most. Returns `{ collection, added, missing, matched, truncated }`:
+traces already in the collection are left alone, unknown ids are reported in `missing`
+instead of failing the call, `matched` is how many traces the selection added, and
+`truncated` is `true` when it matched more than `limit` let through. CLI: `shadow collections add <name> [ids...] [--agent …
 --status … --from 7d …]`, which creates the collection when it does not exist.
 
 ### `DELETE /api/v1/collections/:collection/traces/:traceId`

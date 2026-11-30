@@ -11,6 +11,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `POST /traces/tags` and `POST /collections/:collection/traces` take `limit` (1 to 500) to
+  act on only the newest few of the traces a `query` matches, and answer `truncated: true`
+  when more traces matched than were tagged or added, as the bulk export does. A cut tagging
+  is marked in its audit entry.
 - `shadow tools` and `shadow models` take `--csv` and `-o, --out <file>` to print or save the
   usage rows as CSV, with the same filters as the table.
 - `GET /stats/tools` and `GET /stats/models` take `format=csv` and answer the usage rows as

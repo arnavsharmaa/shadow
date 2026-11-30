@@ -109,6 +109,22 @@ describe("the bulk export's limit", () => {
   });
 });
 
+describe("the limit of a selection that is tagged or collected", () => {
+  it("defaults to 500 and stays between 1 and 500", () => {
+    const bodies = [
+      ["collect", collectionTracesBodySchema, {}],
+      ["tag", tagTracesBodySchema, { add: ["triage"] }],
+    ] as const;
+    for (const [name, schema, extra] of bodies) {
+      expect(schema.parse({ ...extra, query: {} }).limit, name).toBe(500);
+      expect(schema.parse({ ...extra, query: {}, limit: 20 }).limit, name).toBe(20);
+      for (const limit of [0, 501, 2.5, "20"]) {
+        expect(schema.safeParse({ ...extra, query: {}, limit }).success, name).toBe(false);
+      }
+    }
+  });
+});
+
 describe("bodies that pick traces by id, by a selection, or both", () => {
   const bodies = [
     ["export", exportTracesBodySchema, {}],

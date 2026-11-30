@@ -235,6 +235,19 @@ export async function selectTraceIds(
   return rows.map((r) => r.id);
 }
 
+/**
+ * The newest `limit` traces a selection matches, and whether it matched more than that. One id
+ * beyond the limit is read to tell a selection that was cut from one that just fits.
+ */
+export async function selectTraces(
+  ctx: ServiceContext,
+  query: TraceSelection,
+  limit: number,
+): Promise<{ ids: string[]; truncated: boolean }> {
+  const ids = await selectTraceIds(ctx, query, limit + 1);
+  return { ids: ids.slice(0, limit), truncated: ids.length > limit };
+}
+
 /** The aggregates behind a set of totals: the same for the whole selection and for each group. */
 function totalsColumns() {
   const metric = (key: string) =>
@@ -458,8 +471,10 @@ export async function updateTrace(
 }
 
 export interface TagTracesResult {
-  /** How many traces the selection found (0 without a `query`). */
+  /** How many traces the selection added (0 without a `query`). */
   matched: number;
+  /** Whether the selection matched more traces than the body's `limit` let through. */
+  truncated: boolean;
   /** Traces whose tags were edited, selection first. */
   updated: string[];
   /** Ids from `traceIds` that do not exist. */
@@ -475,7 +490,10 @@ export async function tagTraces(
   ctx: ServiceContext,
   body: TagTracesBody,
 ): Promise<TagTracesResult> {
-  const selected = body.query ? await selectTraceIds(ctx, body.query, 500) : [];
+  const selection = body.query
+    ? await selectTraces(ctx, body.query, body.limit)
+    : { ids: [], truncated: false };
+  const selected = selection.ids;
   const named = [...new Set(body.traceIds)];
   const found =
     named.length > 0
@@ -490,7 +508,7 @@ export async function tagTraces(
       ...(body.remove.length > 0 ? { removeTags: body.remove } : {}),
     });
   }
-  return { matched: selected.length, updated: ids, missing };
+  return { matched: selected.length, truncated: selection.truncated, updated: ids, missing };
 }
 
 export async function deleteTrace(ctx: ServiceContext, traceId: string): Promise<void> {

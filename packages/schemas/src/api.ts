@@ -402,8 +402,10 @@ export type TraceTotalsBreakdown = z.infer<typeof traceTotalsBreakdownSchema>;
 export const collectionTracesBodySchema = z
   .object({
     traceIds: z.array(idSchema).max(500).default([]),
-    /** Also add every trace matching these filters (the newest 500), as the explorer lists them. */
+    /** Also add the traces matching these filters, newest first, as the explorer lists them. */
     query: traceSelectionSchema.optional(),
+    /** How many of the traces `query` matches to add at most. */
+    limit: z.number().int().min(1).max(500).default(500),
   })
   .refine((body) => body.traceIds.length > 0 || body.query !== undefined, {
     message: "traceIds or query is required",
@@ -414,8 +416,10 @@ export type CollectionTracesBody = z.infer<typeof collectionTracesBodySchema>;
 export const tagTracesBodySchema = z
   .object({
     traceIds: z.array(idSchema).max(500).default([]),
-    /** Also tag every trace matching these filters (the newest 500), as the explorer lists them. */
+    /** Also tag the traces matching these filters, newest first, as the explorer lists them. */
     query: traceSelectionSchema.optional(),
+    /** How many of the traces `query` matches to tag at most. */
+    limit: z.number().int().min(1).max(500).default(500),
     add: z.array(z.string().min(1).max(64)).max(16).default([]),
     remove: z.array(z.string().min(1).max(64)).max(16).default([]),
   })

@@ -43,7 +43,7 @@ import {
   listTraces,
   pruneTraces,
   tagTraces,
-  selectTraceIds,
+  selectTraces,
   summarizeTraces,
   traceFacets,
   updateTrace,
@@ -248,15 +248,14 @@ export const traceRoutes: FastifyPluginAsyncZod = async (app) => {
       const pinned = projectOf(request);
       const { traceIds, query, limit } = request.body;
       // A pinned key's selection is its own project's unless it names one, which is then checked.
-      // One id more than the limit tells a selection that was cut from one that just fits.
-      const matching = query
-        ? await selectTraceIds(
+      const selection = query
+        ? await selectTraces(
             app.services,
             pinned && !query.project ? { ...query, project: pinned } : query,
-            limit + 1,
+            limit,
           )
-        : [];
-      const selected = matching.slice(0, limit);
+        : { ids: [], truncated: false };
+      const selected = selection.ids;
       const { bundles, missing } = await exportTraces(app.services, [...traceIds, ...selected]);
       const foreign = pinned ? bundles.filter((b) => b.project.slug !== pinned) : [];
       if (foreign.length > 0) {
@@ -272,7 +271,7 @@ export const traceRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.header("x-shadow-trace-count", String(bundles.length));
       if (query) {
         reply.header("x-shadow-matched", String(selected.length));
-        reply.header("x-shadow-truncated", matching.length > limit ? "true" : "false");
+        reply.header("x-shadow-truncated", selection.truncated ? "true" : "false");
       }
       if (missing.length > 0) reply.header("x-shadow-missing", missing.join(","));
       return reply.send(bundles.map((bundle) => `${JSON.stringify(bundle)}\n`).join(""));
@@ -312,6 +311,7 @@ export const traceRoutes: FastifyPluginAsyncZod = async (app) => {
             updated: result.updated.length,
             traceIds: result.updated.slice(0, 100),
             ...(request.body.query ? { matched: result.matched } : {}),
+            ...(result.truncated ? { truncated: true } : {}),
           },
         });
       }

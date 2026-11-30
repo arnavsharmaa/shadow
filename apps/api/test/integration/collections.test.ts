@@ -168,6 +168,45 @@ describe("trace collections", () => {
     await t.app.inject({ method: "DELETE", url: "/api/v1/collections/refund-failures" });
   });
 
+  it("adds only the newest matches up to a limit and says when more matched", async () => {
+    await t.app.inject({
+      method: "POST",
+      url: "/api/v1/collections",
+      payload: { name: "newest-refunds" },
+    });
+    const refunds = await traceIds("agent=refund-agent&limit=200");
+    expect(refunds.length).toBeGreaterThan(1);
+    const add = async (payload: Record<string, unknown>) =>
+      t.app.inject({
+        method: "POST",
+        url: "/api/v1/collections/newest-refunds/traces",
+        payload,
+      });
+    type Added = Created & { matched: number; truncated: boolean };
+    const query = { agent: "refund-agent" };
+
+    // Fewer than match: the newest one as the list orders them, and the cut is said.
+    const one = json<Added>(await add({ query, limit: 1 }));
+    expect(one.matched).toBe(1);
+    expect(one.truncated).toBe(true);
+    expect(one.added).toEqual(refunds.slice(0, 1));
+    expect(one.collection.traceCount).toBe(1);
+
+    // A limit the selection just fits, and the default, are whole; ids alone are never cut.
+    const fits = json<Added>(await add({ query, limit: refunds.length }));
+    expect(fits.matched).toBe(refunds.length);
+    expect(fits.truncated).toBe(false);
+    expect(fits.collection.traceCount).toBe(refunds.length);
+    expect(json<Added>(await add({ query })).truncated).toBe(false);
+    const named = json<Added>(await add({ traceIds: refunds, limit: 1 }));
+    expect(named).toMatchObject({ added: [], matched: 0, truncated: false });
+
+    for (const limit of [0, 501, 1.5]) {
+      expect((await add({ query, limit })).statusCode, String(limit)).toBe(400);
+    }
+    await t.app.inject({ method: "DELETE", url: "/api/v1/collections/newest-refunds" });
+  });
+
   it("exports every trace of a collection as newline-delimited bundles", async () => {
     const all = await traceIds("limit=50");
     const filled = await t.app.inject({

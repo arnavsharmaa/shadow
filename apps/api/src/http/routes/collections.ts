@@ -18,7 +18,7 @@ import {
   updateCollection,
 } from "../../services/collections.js";
 import { safePathComponent } from "../../export/file.js";
-import { selectTraceIds } from "../../services/traces.js";
+import { selectTraces } from "../../services/traces.js";
 import { audit } from "../audit.js";
 
 /** `:collection` is a collection id (`col_…`) or its name. */
@@ -112,9 +112,10 @@ export const collectionRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { tags: ["collections"], params, body: collectionTracesBodySchema } },
     async (request) => {
       // A selection adds what the explorer would list for the same filters, newest first.
-      const selected = request.body.query
-        ? await selectTraceIds(app.services, request.body.query, 500)
-        : [];
+      const selection = request.body.query
+        ? await selectTraces(app.services, request.body.query, request.body.limit)
+        : { ids: [], truncated: false };
+      const selected = selection.ids;
       const result = await addTraces(app.services, request.params.collection, [
         ...request.body.traceIds,
         ...selected,
@@ -128,7 +129,12 @@ export const collectionRoutes: FastifyPluginAsyncZod = async (app) => {
           details: { name: collection.name, traceIds: result.added.slice(0, 100) },
         });
       }
-      return { collection, ...result, matched: selected.length };
+      return {
+        collection,
+        ...result,
+        matched: selected.length,
+        truncated: selection.truncated,
+      };
     },
   );
 
