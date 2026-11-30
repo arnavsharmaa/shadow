@@ -2,7 +2,16 @@ import { createProjectBodySchema, traceStatusSchema } from "@shadow/schemas";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { createProject, listAgents, listProjects } from "../../services/projects.js";
-import { agentStats, agentTrend, modelStats, overview, toolStats } from "../../services/stats.js";
+import {
+  agentStats,
+  agentTrend,
+  modelStats,
+  overview,
+  toolStats,
+  type ModelStats,
+  type ToolStats,
+} from "../../services/stats.js";
+import { csvLine } from "../csv.js";
 import { projectOf } from "../project-scope.js";
 
 const agentStatsQuerySchema = z.object({
@@ -19,7 +28,41 @@ const usageQuerySchema = agentStatsQuerySchema.extend({
   status: traceStatusSchema.optional(),
   /** Only traces that ended with this outcome kind; `none` for traces without an outcome. */
   outcome: z.string().min(1).max(64).optional(),
+  /** `csv` answers the rows as a spreadsheet instead of JSON. */
+  format: z.enum(["json", "csv"]).default("json"),
 });
+
+/** The columns of the usage CSVs: the fields of a row, in the order the JSON documents them. */
+const MODEL_CSV_COLUMNS = [
+  "provider",
+  "model",
+  "calls",
+  "traces",
+  "inputTokens",
+  "outputTokens",
+  "totalTokens",
+  "estimatedCost",
+  "pricedCalls",
+  "lastUsedAt",
+] as const satisfies readonly (keyof ModelStats)[];
+const TOOL_CSV_COLUMNS = [
+  "tool",
+  "calls",
+  "traces",
+  "errors",
+  "blocked",
+  "errorRate",
+  "avgDurationMs",
+  "p95DurationMs",
+  "estimatedCost",
+  "lastUsedAt",
+] as const satisfies readonly (keyof ToolStats)[];
+
+/** Usage rows as a CSV document: the column names, then one line per row in the given order. */
+function usageCsv<Row>(columns: readonly (keyof Row & string)[], rows: readonly Row[]): string {
+  return [csvLine(columns), ...rows.map((row) => csvLine(columns.map((c) => row[c])))].join("");
+}
+
 const agentTrendQuerySchema = agentStatsQuerySchema.extend({
   bucket: z.enum(["hour", "day"]).default("day"),
 });
@@ -81,22 +124,30 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
         querystring: usageQuerySchema,
       },
     },
-    async (request) => ({
-      from: request.query.from ?? null,
-      to: request.query.to ?? null,
-      items: await modelStats(app.services, request.query),
-    }),
+    async (request, reply) => {
+      const items = await modelStats(app.services, request.query);
+      if (request.query.format === "csv") {
+        reply.header("content-type", "text/csv; charset=utf-8");
+        reply.header("content-disposition", 'attachment; filename="shadow-model-usage.csv"');
+        return reply.send(usageCsv(MODEL_CSV_COLUMNS, items));
+      }
+      return { from: request.query.from ?? null, to: request.query.to ?? null, items };
+    },
   );
 
   /** Tool calls grouped by tool, with error counts, latency and cost; busiest first. */
   app.get(
     "/stats/tools",
     { schema: { tags: ["projects"], querystring: usageQuerySchema } },
-    async (request) => ({
-      from: request.query.from ?? null,
-      to: request.query.to ?? null,
-      items: await toolStats(app.services, request.query),
-    }),
+    async (request, reply) => {
+      const items = await toolStats(app.services, request.query);
+      if (request.query.format === "csv") {
+        reply.header("content-type", "text/csv; charset=utf-8");
+        reply.header("content-disposition", 'attachment; filename="shadow-tool-usage.csv"');
+        return reply.send(usageCsv(TOOL_CSV_COLUMNS, items));
+      }
+      return { from: request.query.from ?? null, to: request.query.to ?? null, items };
+    },
   );
 
   /** Totals, deltas, a daily series and the busiest agents for the overview page. */

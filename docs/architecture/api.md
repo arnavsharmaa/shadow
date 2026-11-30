@@ -186,7 +186,9 @@ Model requests grouped by provider and model over the traces in range (every bra
 included): `{ from, to, items: [{ provider, model, calls, traces, inputTokens, outputTokens,
 totalTokens, estimatedCost, pricedCalls, lastUsedAt }] }`, most expensive first. Tokens and cost
 come from the response that answered each request; `pricedCalls` below `calls` means some
-responses had no price, so the model should be added with `SHADOW_PRICING_FILE`. CLI:
+responses had no price, so the model should be added with `SHADOW_PRICING_FILE`.
+`format=csv` answers the same rows as a spreadsheet (`shadow-model-usage.csv`, one column per
+field). CLI:
 `shadow models [--project] [--agent] [--collection] [--status] [--outcome] [--from] [--to]`; the Overview page lists the models of
 its window.
 
@@ -201,7 +203,8 @@ first. `blocked` counts the errors a guard policy raised (`policy_blocked`), a s
 and model usage can be compared. They also take `status=` and `outcome=` (an outcome kind, or
 `none` for traces without one) to cover only traces in that state or with that ending:
 `/stats/tools?outcome=policy_violation` shows which tools the violating runs called and which
-calls were blocked. CLI: `shadow tools [--project] [--agent] [--collection] [--status]
+calls were blocked. `format=csv` answers the rows as a spreadsheet (`shadow-tool-usage.csv`,
+one column per field, the header alone when nothing was called). CLI: `shadow tools [--project] [--agent] [--collection] [--status]
 [--outcome] [--from] [--to]`; the Overview page lists the tools of its window, each linking to
 the explorer filtered by that tool, and each error count to the traces in which it failed; the
 Agents page lists an agent's tools under its trend.

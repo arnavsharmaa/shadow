@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/tools` and `GET /stats/models` take `format=csv` and answer the usage rows as
+  a spreadsheet, with the same filters and order as the JSON, so a week's tool errors or
+  model spend can go into a report without reshaping JSON.
 - `shadow traces list --csv`, `shadow traces inspect --csv` and `shadow audit --csv` say on
   stderr when the API stopped the CSV at its row limit (`x-shadow-truncated`), with the
   number of rows written, instead of leaving a cut file looking complete.

@@ -60,6 +60,91 @@ describe("GET /stats/models", () => {
   });
 });
 
+describe("usage as CSV", () => {
+  const rowsOf = (body: string) =>
+    body
+      .split("\r\n")
+      .filter((line) => line.length > 0)
+      .map((line) => line.split(","));
+
+  it("answers the tool rows as a spreadsheet, in the JSON's order and with its filters", async () => {
+    for (const filter of ["", "&agent=refund-agent", "&outcome=policy_violation"]) {
+      const items = json<{ items: ToolStats[] }>(
+        await t.app.inject({ url: `/api/v1/stats/tools?format=json${filter}` }),
+      ).items;
+      const response = await t.app.inject({ url: `/api/v1/stats/tools?format=csv${filter}` });
+      expect(response.statusCode, response.body).toBe(200);
+      expect(response.headers["content-type"]).toContain("text/csv");
+      expect(response.headers["content-disposition"]).toBe(
+        'attachment; filename="shadow-tool-usage.csv"',
+      );
+      const [header, ...rows] = rowsOf(response.body);
+      expect(header?.join(",")).toBe(
+        "tool,calls,traces,errors,blocked,errorRate,avgDurationMs,p95DurationMs,estimatedCost,lastUsedAt",
+      );
+      expect(items.length, filter).toBeGreaterThan(0);
+      expect(rows.map((row) => row[0])).toEqual(items.map((item) => item.tool));
+      for (const [i, item] of items.entries()) {
+        expect(rows[i]?.slice(1, 5).map(Number)).toEqual([
+          item.calls,
+          item.traces,
+          item.errors,
+          item.blocked,
+        ]);
+        expect(Number(rows[i]?.[5])).toBeCloseTo(item.errorRate);
+        expect(rows[i]?.[9]).toBe(item.lastUsedAt ?? "");
+      }
+    }
+  });
+
+  it("answers the model rows the same way", async () => {
+    const items = json<{ items: ModelStats[] }>(
+      await t.app.inject({ url: "/api/v1/stats/models?agent=refund-agent" }),
+    ).items;
+    const response = await t.app.inject({
+      url: "/api/v1/stats/models?agent=refund-agent&format=csv",
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/csv");
+    expect(response.headers["content-disposition"]).toBe(
+      'attachment; filename="shadow-model-usage.csv"',
+    );
+    const [header, ...rows] = rowsOf(response.body);
+    expect(header?.join(",")).toBe(
+      "provider,model,calls,traces,inputTokens,outputTokens,totalTokens,estimatedCost,pricedCalls,lastUsedAt",
+    );
+    expect(items.length).toBeGreaterThan(0);
+    expect(rows.map((row) => `${row[0]}/${row[1]}`)).toEqual(
+      items.map((item) => `${item.provider}/${item.model}`),
+    );
+    for (const [i, item] of items.entries()) {
+      expect(rows[i]?.slice(2, 7).map(Number)).toEqual([
+        item.calls,
+        item.traces,
+        item.inputTokens,
+        item.outputTokens,
+        item.totalTokens,
+      ]);
+      expect(Number(rows[i]?.[7])).toBeCloseTo(item.estimatedCost);
+      expect(Number(rows[i]?.[8])).toBe(item.pricedCalls);
+    }
+  });
+
+  it("answers the header alone when nothing was used, and refuses other formats", async () => {
+    const empty = await t.app.inject({
+      url: "/api/v1/stats/tools?project=no-such-project&format=csv",
+    });
+    expect(empty.statusCode).toBe(200);
+    expect(rowsOf(empty.body)).toHaveLength(1);
+    const noModels = await t.app.inject({
+      url: "/api/v1/stats/models?project=no-such-project&format=csv",
+    });
+    expect(rowsOf(noModels.body)).toHaveLength(1);
+    expect((await t.app.inject({ url: "/api/v1/stats/tools?format=xml" })).statusCode).toBe(400);
+    expect((await t.app.inject({ url: "/api/v1/stats/models?format=xml" })).statusCode).toBe(400);
+  });
+});
+
 describe("GET /stats/tools", () => {
   it("groups finished tool calls by tool with errors, latency and cost", async () => {
     const response = await t.app.inject({ url: "/api/v1/stats/tools" });
