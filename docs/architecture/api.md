@@ -25,7 +25,10 @@ detail. Types referenced below (`Trace`, `Branch`, `ShadowEvent`, `Fork`, `Repla
   `/metrics`) must
   send `Authorization: Bearer <token>` or receives `401 unauthorized`; `/health`, `/docs` and
   `/openapi.json` stay open (see [SECURITY.md](../../SECURITY.md)).
-- CORS is enabled for the origins in `SHADOW_CORS_ORIGINS` (default the local web app).
+- CORS is enabled for the origins in `SHADOW_CORS_ORIGINS` (default the local web app). A page
+  on one of them may read `content-disposition`, `x-request-id` and the `x-shadow-*` response
+  headers (`x-shadow-truncated`, `x-shadow-matched`, `x-shadow-missing`,
+  `x-shadow-trace-count`), so a browser client can tell that an export was cut.
 - Request bodies are limited to `SHADOW_MAX_BODY_BYTES` (default 10 MiB).
 - With `SHADOW_RATE_LIMIT_PER_MINUTE` set, each client gets that many `/api/*` requests per
   minute: per API key when the request carries one, per client IP otherwise (`x-ratelimit-*`

@@ -59,6 +59,16 @@ export interface BuildAppOptions {
   logger: Logger;
 }
 
+/** Response headers a browser client on an allowed origin may read. */
+export const EXPOSED_HEADERS = [
+  "content-disposition",
+  "x-request-id",
+  "x-shadow-trace-count",
+  "x-shadow-matched",
+  "x-shadow-truncated",
+  "x-shadow-missing",
+] as const;
+
 export async function buildApp(options: BuildAppOptions) {
   const app = Fastify({
     loggerInstance: options.logger,
@@ -173,6 +183,9 @@ export async function buildApp(options: BuildAppOptions) {
   await app.register(cors, {
     origin: corsOrigins(options.config),
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    // A browser hides every response header outside a short safelist unless the server names
+    // it, so a page on another origin could not tell that an export was cut or how to name it.
+    exposedHeaders: [...EXPOSED_HEADERS],
   });
   await app.register(swagger, {
     openapi: {

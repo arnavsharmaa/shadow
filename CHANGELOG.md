@@ -670,6 +670,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Browser clients on an allowed origin can read the `x-shadow-*` response headers,
+  `content-disposition` and `x-request-id`. CORS hid them, so a page could not tell that an
+  export or a CSV was cut at its limit, which traces were missing, or what to name the file.
 - A `read` API key can export several traces at once. `POST /traces/export` only reads, and
   already kept a pinned key inside its project, but read keys were refused every `POST`, so
   `shadow traces export <id> <id>` failed with `403` for exactly the keys meant for reading.

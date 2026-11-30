@@ -198,4 +198,35 @@ describe("health and error envelope", () => {
     expect(response.statusCode).toBeLessThan(300);
     expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
   });
+
+  it("lets a browser on the configured origin read the export headers", async () => {
+    const response = await t.app.inject({
+      url: "/api/v1/traces?format=csv",
+      headers: { origin: "http://localhost:3000" },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+    const exposed = String(response.headers["access-control-expose-headers"])
+      .split(",")
+      .map((name) => name.trim().toLowerCase());
+    expect(exposed).toEqual([
+      "content-disposition",
+      "x-request-id",
+      "x-shadow-trace-count",
+      "x-shadow-matched",
+      "x-shadow-truncated",
+      "x-shadow-missing",
+    ]);
+    // The headers it names are the ones the response carries.
+    expect(response.headers["x-shadow-truncated"]).toBe("false");
+    expect(response.headers["content-disposition"]).toContain("shadow-traces.csv");
+    expect(response.headers["x-request-id"]).toBeTruthy();
+
+    // Another origin is granted nothing.
+    const other = await t.app.inject({
+      url: "/api/v1/traces?format=csv",
+      headers: { origin: "https://elsewhere.example" },
+    });
+    expect(other.headers["access-control-allow-origin"]).toBeUndefined();
+  });
 });
