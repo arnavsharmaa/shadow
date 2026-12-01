@@ -39,6 +39,11 @@ jobs:
         run: pnpm format:check
       - name: Typecheck
         run: pnpm typecheck
+      # Every package's unit tests. The coverage step below only runs in the packages that
+      # define test:coverage (schemas, core, api), so without this step the CLI, SDK, testkit
+      # and web unit tests would not run at all.
+      - name: Unit tests
+        run: pnpm test
       - name: Unit tests with coverage
         run: pnpm test:coverage
       - name: Upload coverage

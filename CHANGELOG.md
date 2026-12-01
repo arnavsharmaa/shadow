@@ -683,6 +683,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- CI runs the unit tests of every package. Its unit-test step ran `pnpm test:coverage`, which
+  only the schemas, core and API packages define, so the CLI, SDK, testkit and web unit tests
+  never ran on a push or pull request.
 - Browser clients on an allowed origin can read the `x-shadow-*` response headers,
   `content-disposition` and `x-request-id`. CORS hid them, so a page could not tell that an
   export or a CSV was cut at its limit, which traces were missing, or what to name the file.
