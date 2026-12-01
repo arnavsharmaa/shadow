@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow trend <agent>` takes `--csv` and `-o, --out <file>` to print or save every bucket of
+  the window with all its metrics as CSV.
 - `GET /stats/agents/:agentSlug/timeseries` takes `format=csv` and answers one agent's hourly
   or daily buckets as a spreadsheet, empty buckets included, so a trend can be charted
   outside Shadow.

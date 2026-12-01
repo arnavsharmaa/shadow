@@ -3131,6 +3131,66 @@ describe("shadow cli", () => {
     expect(api.captured.out.at(-1)).toBe(modelsCsv.replace(/\r\n$/, ""));
   });
 
+  it("exports an agent's trend as CSV", async () => {
+    const trendCsv =
+      "start,traces,completed,failed,policyViolations,avgDurationMs,p95DurationMs,totalEstimatedCost,totalTokens\r\n" +
+      "2026-09-01T00:00:00.000Z,2,1,1,1,1000,4700,0.01,1200\r\n" +
+      "2026-09-02T00:00:00.000Z,0,0,0,0,,,0,0\r\n" +
+      "2026-09-03T00:00:00.000Z,1,1,0,0,1000,4700,0.005,600\r\n";
+    const api = fakeApi({
+      "GET /api/v1/stats/agents/refund-agent/timeseries": () => ({
+        body: trendCsv,
+        raw: true,
+        contentType: "text/csv",
+      }),
+    });
+    const params = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+
+    // Every bucket is printed as it came, the empty day too, whatever --metric says.
+    expect(
+      await runWith(api, [
+        "trend",
+        "refund-agent",
+        "--csv",
+        "--metric",
+        "failed",
+        "--bucket",
+        "hour",
+      ]),
+    ).toBe(0);
+    expect(params()).toEqual({ bucket: "hour", format: "csv" });
+    expect(api.captured.calls.at(-1)?.headers?.accept).toBe("text/csv");
+    expect(api.captured.out).toEqual([trendCsv.replace(/\r\n$/, "")]);
+
+    // --out alone means CSV: the window travels along and the buckets are counted.
+    const dir = await mkdtemp(path.join(tmpdir(), "shadow-cli-trend-"));
+    const file = path.join(dir, "trend.csv");
+    expect(
+      await runWith(api, [
+        "trend",
+        "refund-agent",
+        "--project",
+        "support-agent",
+        "--from",
+        "2026-09-01T00:00:00Z",
+        "--to",
+        "2026-09-03T12:00:00Z",
+        "-o",
+        file,
+      ]),
+    ).toBe(0);
+    expect(params()).toEqual({
+      bucket: "day",
+      project: "support-agent",
+      from: "2026-09-01T00:00:00.000Z",
+      to: "2026-09-03T12:00:00.000Z",
+      format: "csv",
+    });
+    expect(await readFile(file, "utf8")).toBe(trendCsv);
+    expect(api.captured.out.at(-1)).toBe(`wrote 3 rows to ${file}`);
+  });
+
   it("exports per-agent statistics as CSV", async () => {
     const header =
       "agentSlug,agentName,projectSlug,projectName,traces,completed,failed,running," +

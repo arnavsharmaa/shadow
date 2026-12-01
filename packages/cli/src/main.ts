@@ -2478,6 +2478,8 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .option("--from <cutoff>", "start of the window (ISO timestamp or age such as 7d)", cutoff)
     .option("--to <cutoff>", "end of the window (default: now)", cutoff)
     .option("--json", "print JSON")
+    .option("--csv", "print every bucket with all its metrics as CSV (for spreadsheets)")
+    .option("-o, --out <file>", "write the CSV to a file instead of stdout (implies --csv)")
     .action(
       async (
         agent: string,
@@ -2488,12 +2490,19 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           from?: string;
           to?: string;
           json?: boolean;
+          csv?: boolean;
+          out?: string;
         },
       ) => {
-        const trend = await client().get<CliTrend>(
-          `/api/v1/stats/agents/${encodeURIComponent(agent)}/timeseries`,
-          { bucket: opts.bucket, project: opts.project, from: opts.from, to: opts.to },
-        );
+        const endpoint = `/api/v1/stats/agents/${encodeURIComponent(agent)}/timeseries`;
+        const range = {
+          bucket: opts.bucket,
+          project: opts.project,
+          from: opts.from,
+          to: opts.to,
+        };
+        if (opts.csv || opts.out) return usageCsv(endpoint, range, opts.out);
+        const trend = await client().get<CliTrend>(endpoint, range);
         if (opts.json) return json(trend);
         const values = trend.points.map((p) => p[opts.metric] ?? 0);
         out(`${agent} ${opts.metric} per ${trend.bucket}, ${trend.from} to ${trend.to}`);

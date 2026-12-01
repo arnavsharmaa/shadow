@@ -241,6 +241,7 @@ shadow batch --agent refund-agent --at refund_order --set refundLimit=100 --limi
 shadow batch --agent refund-agent --at refund_order --set refundLimit=100 --outcome policy_violation
 shadow jobs list
 shadow trend refund-agent --metric failed --from 14d
+shadow trend refund-agent --from 14d --out trend.csv   # every day and metric, to chart elsewhere
 shadow alerts add "refund failures" --metric failure_rate --threshold 0.5 --agent refund-agent --window 6h --keep-firing 30m
 shadow alerts add "cost spike" --metric total_cost --threshold 3 --baseline --window 1d
 shadow alerts check

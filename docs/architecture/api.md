@@ -247,7 +247,8 @@ not in `project`). `format=csv` answers the buckets as a spreadsheet (`shadow-ag
 one row per bucket and one column per field, empty buckets included, with an empty cell where
 a latency is `null`). The Agents page charts it with a "Trend" button per agent, ending the window
 at the agent's latest run. CLI: `shadow trend <agent> [--bucket hour] [--metric
-totalEstimatedCost] [--from 14d]`.
+totalEstimatedCost] [--from 14d] [--csv | --out <file>]`; the CSV holds every bucket with all
+its metrics, whatever `--metric` says.
 
 ## Traces
 
