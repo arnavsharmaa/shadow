@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/agents` takes `collection` and `shadow agents` takes `--collection <name>` to
+  aggregate only the traces in one collection, as the tool and model usage views already
+  could: which agents a set of collected regressions belongs to, and what they cost.
 - `shadow trend <agent>` takes `--csv` and `-o, --out <file>` to print or save every bucket of
   the window with all its metrics as CSV.
 - `GET /stats/agents/:agentSlug/timeseries` takes `format=csv` and answers one agent's hourly

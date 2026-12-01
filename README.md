@@ -197,6 +197,7 @@ shadow traces list --from 7d --sort totalEstimatedCost --order desc
 shadow overview --days 7
 shadow agents --from 7d
 shadow agents --from 7d --out agents.csv            # failures and cost per agent, as CSV
+shadow agents --collection regressions              # the same figures over one collection
 shadow tools --from 7d
 shadow tools --outcome policy_violation --from 7d   # what the violating runs called
 shadow tools --from 7d --out tools.csv              # the same rows for a spreadsheet

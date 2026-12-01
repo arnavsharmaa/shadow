@@ -397,4 +397,57 @@ describe("GET /stats/agents", () => {
     });
     expect(invalid.statusCode).toBe(400);
   });
+
+  it("narrows the aggregates to the traces of a collection", async () => {
+    const all = json<Response>(await t.app.inject({ url: "/api/v1/stats/agents" })).items;
+    const created = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/collections",
+      payload: { name: "stats-agents", traceIds: ["trc_demo_refund_violation"] },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    try {
+      // Only the agent of the collected trace is left, counted over that one trace.
+      const collected = json<Response>(
+        await t.app.inject({ url: "/api/v1/stats/agents?collection=stats-agents" }),
+      ).items;
+      expect(collected).toHaveLength(1);
+      expect(collected[0]).toMatchObject({
+        agentSlug: "refund-agent",
+        traces: 1,
+        completed: 0,
+        failed: 1,
+        policyViolations: 1,
+      });
+      const refund = all.find((a) => a.agentSlug === "refund-agent");
+      expect(refund?.traces).toBeGreaterThan(1);
+      expect(collected[0]?.totalEstimatedCost).toBeGreaterThan(0);
+      expect(collected[0]?.totalEstimatedCost).toBeLessThan(refund?.totalEstimatedCost ?? 0);
+
+      // The other filters still apply on top, and the CSV covers the same rows.
+      const elsewhere = json<Response>(
+        await t.app.inject({
+          url: "/api/v1/stats/agents?collection=stats-agents&from=2030-01-01T00:00:00Z",
+        }),
+      ).items;
+      expect(elsewhere).toEqual([]);
+      const csv = await t.app.inject({
+        url: "/api/v1/stats/agents?collection=stats-agents&format=csv",
+      });
+      const lines = csv.body.split("\r\n").filter((line) => line.length > 0);
+      expect(lines).toHaveLength(2);
+      expect(lines[1]).toMatch(/^refund-agent,/);
+
+      // A collection that does not exist holds no traces.
+      expect(
+        json<Response>(
+          await t.app.inject({ url: "/api/v1/stats/agents?collection=no-such-collection" }),
+        ).items,
+      ).toEqual([]);
+    } finally {
+      await t.app.inject({ method: "DELETE", url: "/api/v1/collections/stats-agents" });
+    }
+    // Without the collection the answer is what it was.
+    expect(json<Response>(await t.app.inject({ url: "/api/v1/stats/agents" })).items).toEqual(all);
+  });
 });

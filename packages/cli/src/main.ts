@@ -2531,6 +2531,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .command("agents")
     .description("per-agent volume, failures, policy violations, latency, cost and tokens")
     .option("--project <slug>", "only this project")
+    .option("--collection <name>", "only traces in this collection")
     .option(
       "--from <cutoff>",
       "traces started at or after (ISO timestamp or age such as 7d)",
@@ -2543,13 +2544,19 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .action(
       async (opts: {
         project?: string;
+        collection?: string;
         from?: string;
         to?: string;
         json?: boolean;
         csv?: boolean;
         out?: string;
       }) => {
-        const filters = { project: opts.project, from: opts.from, to: opts.to };
+        const filters = {
+          project: opts.project,
+          collection: opts.collection,
+          from: opts.from,
+          to: opts.to,
+        };
         if (opts.csv || opts.out) return usageCsv("/api/v1/stats/agents", filters, opts.out);
         const stats = await client().get<{
           items: {

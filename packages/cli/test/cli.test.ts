@@ -2353,6 +2353,16 @@ describe("shadow cli", () => {
     });
     expect(await runWith(empty, ["agents"])).toBe(0);
     expect(empty.captured.out.join("\n")).toContain("no traces in range");
+
+    // --collection narrows the table and the CSV alike.
+    const lastParams = () =>
+      Object.fromEntries(new URL(empty.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(await runWith(empty, ["agents", "--collection", "regressions"])).toBe(0);
+    expect(lastParams()).toEqual({ collection: "regressions" });
+    expect(
+      await runWith(empty, ["agents", "--collection", "regressions", "--project", "p", "--csv"]),
+    ).toBe(0);
+    expect(lastParams()).toEqual({ project: "p", collection: "regressions", format: "csv" });
   });
 
   it("prints per-model usage and points at unpriced models", async () => {

@@ -147,10 +147,11 @@ when the agent slug matches one of them.
 
 CLI: `shadow projects list` and `shadow projects create <slug> [--name] [--description]`.
 
-### `GET /api/v1/stats/agents?from=&to=&project=&format=`
+### `GET /api/v1/stats/agents?from=&to=&project=&collection=&format=`
 
 Per-agent aggregates over traces started in the range (both bounds optional, ISO timestamps;
-`project` is a slug):
+`project` is a slug; `collection` is a collection's name and counts only the traces in it, so
+an unknown name answers no rows):
 
 ```json
 {
@@ -184,7 +185,7 @@ Sorted by trace count, then slug. Computed from the stored trace metrics, so the
 constant in the number of events. `format=csv` answers the same rows as a spreadsheet
 (`shadow-agent-stats.csv`: one column per field except the internal `agentId`, an empty cell
 where an average is `null`, the header alone when no trace is in range).
-CLI: `shadow agents [--project] [--from] [--to] [--csv | --out <file>]`, for example
+CLI: `shadow agents [--project] [--collection] [--from] [--to] [--csv | --out <file>]`, for example
 `shadow agents --from 7d`.
 
 ### `GET /api/v1/stats/models?from=&to=&project=&agent=&collection=`

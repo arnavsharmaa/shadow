@@ -9,6 +9,8 @@ export interface AgentStatsQuery {
   from?: string;
   to?: string;
   project?: string;
+  /** Only traces in the collection with this name. */
+  collection?: string;
 }
 
 export interface AgentStats {
@@ -49,6 +51,7 @@ export async function agentStats(
   if (query.from) filters.push(gte(traces.startedAt, query.from));
   if (query.to) filters.push(lte(traces.startedAt, query.to));
   if (query.project) filters.push(eq(projects.slug, query.project));
+  if (query.collection) filters.push(inCollection(query.collection));
   const cost = sql<number>`coalesce((${traces.metrics}->>'totalEstimatedCost')::float, 0)`;
   const durationMs = sql<number>`coalesce(${traces.durationMs}, (${traces.metrics}->>'durationMs')::float, 0)`;
   const base = ctx.handle.db
