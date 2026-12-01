@@ -9,6 +9,7 @@ import {
   overview,
   toolStats,
   type AgentStats,
+  type AgentTrendPoint,
   type ModelStats,
   type ToolStats,
 } from "../../services/stats.js";
@@ -88,7 +89,21 @@ function usageCsv<Row>(columns: readonly (keyof Row & string)[], rows: readonly 
 
 const agentTrendQuerySchema = agentStatsQuerySchema.extend({
   bucket: z.enum(["hour", "day"]).default("day"),
+  /** `csv` answers the buckets as a spreadsheet instead of JSON. */
+  format: z.enum(["json", "csv"]).default("json"),
 });
+/** The columns of a trend CSV: the fields of a bucket, in the order the JSON documents them. */
+const TREND_CSV_COLUMNS = [
+  "start",
+  "traces",
+  "completed",
+  "failed",
+  "policyViolations",
+  "avgDurationMs",
+  "p95DurationMs",
+  "totalEstimatedCost",
+  "totalTokens",
+] as const satisfies readonly (keyof AgentTrendPoint)[];
 const agentParams = z.object({ agentSlug: z.string().min(1).max(64) });
 const overviewQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(90).default(14),
@@ -196,6 +211,14 @@ export const projectRoutes: FastifyPluginAsyncZod = async (app) => {
     {
       schema: { tags: ["projects"], params: agentParams, querystring: agentTrendQuerySchema },
     },
-    async (request) => agentTrend(app.services, request.params.agentSlug, request.query),
+    async (request, reply) => {
+      const trend = await agentTrend(app.services, request.params.agentSlug, request.query);
+      if (request.query.format === "csv") {
+        reply.header("content-type", "text/csv; charset=utf-8");
+        reply.header("content-disposition", 'attachment; filename="shadow-agent-trend.csv"');
+        return reply.send(usageCsv(TREND_CSV_COLUMNS, trend.points));
+      }
+      return trend;
+    },
   );
 };

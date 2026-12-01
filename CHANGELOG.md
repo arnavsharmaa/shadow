@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/agents/:agentSlug/timeseries` takes `format=csv` and answers one agent's hourly
+  or daily buckets as a spreadsheet, empty buckets included, so a trend can be charted
+  outside Shadow.
 - `shadow agents` takes `--csv` and `-o, --out <file>` to print or save the per-agent rows as
   CSV, like `shadow tools` and `shadow models`.
 - `GET /stats/agents` takes `format=csv` and answers the per-agent rows as a spreadsheet, as

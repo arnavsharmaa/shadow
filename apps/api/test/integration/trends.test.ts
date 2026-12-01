@@ -62,6 +62,53 @@ describe("GET /stats/agents/:agentSlug/timeseries", () => {
     expect((await trend("bucket=hour")).points).toHaveLength(49);
   });
 
+  it("answers the buckets as a spreadsheet, empty ones included", async () => {
+    const query = "bucket=day&from=2026-08-31T00:00:00.000Z&to=2026-09-03T12:00:00.000Z";
+    const body = await trend(query);
+    const response = await t.app.inject({
+      url: `/api/v1/stats/agents/refund-agent/timeseries?${query}&format=csv`,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/csv");
+    expect(response.headers["content-disposition"]).toBe(
+      'attachment; filename="shadow-agent-trend.csv"',
+    );
+    const [header, ...rows] = response.body
+      .split("\r\n")
+      .filter((line) => line.length > 0)
+      .map((line) => line.split(","));
+    expect(header?.join(",")).toBe(
+      "start,traces,completed,failed,policyViolations,avgDurationMs,p95DurationMs,totalEstimatedCost,totalTokens",
+    );
+    // One row per bucket of the JSON, in its order.
+    expect(body.points).toHaveLength(4);
+    expect(rows.map((row) => row[0])).toEqual(body.points.map((p) => p.start));
+    for (const [i, p] of body.points.entries()) {
+      expect(rows[i]?.slice(1, 5).map(Number)).toEqual([
+        p.traces,
+        p.completed,
+        p.failed,
+        p.policyViolations,
+      ]);
+      expect(Number(rows[i]?.[7])).toBeCloseTo(p.totalEstimatedCost);
+      expect(Number(rows[i]?.[8])).toBe(p.totalTokens);
+    }
+    // A day without traces is a row of zeros whose latencies are empty cells, not zeros.
+    expect(rows[0]?.slice(1)).toEqual(["0", "0", "0", "0", "", "", "0", "0"]);
+    expect(Number(rows[1]?.[6])).toBeGreaterThan(0);
+
+    // Errors stay JSON errors, and only the two formats exist.
+    const missing = await t.app.inject({
+      url: "/api/v1/stats/agents/nobody/timeseries?format=csv",
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["content-type"]).toContain("application/json");
+    const badFormat = await t.app.inject({
+      url: "/api/v1/stats/agents/refund-agent/timeseries?format=xml",
+    });
+    expect(badFormat.statusCode).toBe(400);
+  });
+
   it("rejects unknown agents and oversized or inverted ranges", async () => {
     const missing = await t.app.inject({ url: "/api/v1/stats/agents/nobody/timeseries" });
     expect(missing.statusCode).toBe(404);

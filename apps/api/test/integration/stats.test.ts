@@ -343,11 +343,6 @@ describe("agent statistics as CSV", () => {
     expect(empty.statusCode).toBe(200);
     expect(rowsOf(empty.body)).toHaveLength(1);
     expect((await t.app.inject({ url: "/api/v1/stats/agents?format=xml" })).statusCode).toBe(400);
-    // The trend of one agent has no spreadsheet form and keeps answering JSON.
-    const trend = await t.app.inject({
-      url: "/api/v1/stats/agents/refund-agent/timeseries?format=csv",
-    });
-    expect(trend.headers["content-type"]).toContain("application/json");
   });
 });
 
