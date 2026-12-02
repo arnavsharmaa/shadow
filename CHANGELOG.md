@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow overview` and `shadow trend <agent>` take `--collection <name>` to cover only the
+  traces in one collection; the overview's heading names it.
 - `GET /stats/overview` takes `collection`: the totals, the previous period, the daily series
   and the busiest agents then cover only the traces in that collection.
 - `GET /stats/agents/:agentSlug/timeseries` takes `collection` to count only the agent's

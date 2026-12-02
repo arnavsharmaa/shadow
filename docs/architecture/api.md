@@ -227,7 +227,7 @@ failureRate, policyViolations, toolErrors, totalEstimatedCost, totalTokens, p95D
 agents }`; `previous` is the same for the window of the same length just before `from`, so
 deltas can be shown; `daily` is the per-day series across all agents (every day the window
 touches, as in the timeseries endpoint); `topAgents` is the five busiest agents of the window,
-as `GET /stats/agents` rows. CLI: `shadow overview [--days 7] [--to] [--project]` prints the
+as `GET /stats/agents` rows. CLI: `shadow overview [--days 7] [--to] [--project] [--collection]` prints the
 totals next to the previous period's with the change, then the busiest agents.
 
 ### `GET /api/v1/pricing`
@@ -250,7 +250,7 @@ the buckets stay the same, and an unknown name leaves them all empty. `format=cs
 one row per bucket and one column per field, empty buckets included, with an empty cell where
 a latency is `null`). The Agents page charts it with a "Trend" button per agent, ending the window
 at the agent's latest run. CLI: `shadow trend <agent> [--bucket hour] [--metric
-totalEstimatedCost] [--from 14d] [--csv | --out <file>]`; the CSV holds every bucket with all
+totalEstimatedCost] [--from 14d] [--collection] [--csv | --out <file>]`; the CSV holds every bucket with all
 its metrics, whatever `--metric` says.
 
 ## Traces

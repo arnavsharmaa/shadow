@@ -195,6 +195,7 @@ shadow status
 shadow traces list --project support-agent --status failed
 shadow traces list --from 7d --sort totalEstimatedCost --order desc
 shadow overview --days 7
+shadow overview --days 7 --collection regressions   # the same totals over one collection
 shadow agents --from 7d
 shadow agents --from 7d --out agents.csv            # failures and cost per agent, as CSV
 shadow agents --collection regressions              # the same figures over one collection

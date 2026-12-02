@@ -1879,6 +1879,16 @@ describe("shadow cli", () => {
     expect(text).not.toContain("2026-09-02T00:00:00.000Z  ");
     expect(await runWith(api, ["trend", "refund-agent", "--metric", "vibes"])).toBe(2);
     expect(await runWith(api, ["trend", "refund-agent", "--bucket", "week"])).toBe(2);
+
+    // --collection narrows the chart and the CSV alike.
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(await runWith(api, ["trend", "refund-agent", "--collection", "regressions"])).toBe(0);
+    expect(lastParams()).toEqual({ bucket: "day", collection: "regressions" });
+    expect(
+      await runWith(api, ["trend", "refund-agent", "--collection", "regressions", "--csv"]),
+    ).toBe(0);
+    expect(lastParams()).toEqual({ bucket: "day", collection: "regressions", format: "csv" });
   });
 
   it("creates, lists and revokes share links and imports from one", async () => {
@@ -3672,6 +3682,20 @@ describe("shadow cli", () => {
     expect(text).toMatch(/p95 duration\s+8\.20s/);
     expect(text).toMatch(/refund-agent\s+support-agent\s+80\s+5\s+\$0\.90/);
     expect(await runWith(api, ["overview", "--days", "0"])).toBe(2);
+
+    // --collection travels to the API and is named in the heading.
+    expect(await runWith(api, ["overview", "--days", "7", "--collection", "regressions"])).toBe(0);
+    expect(Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams)).toEqual({
+      days: "7",
+      collection: "regressions",
+    });
+    expect(api.captured.out.join("\n")).toContain("(7 days, collection regressions)");
+    expect(
+      await runWith(api, ["overview", "--project", "support-agent", "--collection", "regressions"]),
+    ).toBe(0);
+    expect(api.captured.out.join("\n")).toContain(
+      "(14 days, project support-agent, collection regressions)",
+    );
   });
 
   it("prints usage per tool", async () => {
