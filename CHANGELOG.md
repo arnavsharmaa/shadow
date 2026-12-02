@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/agents/:agentSlug/timeseries` takes `collection` to count only the agent's
+  traces in one collection, bucket by bucket, in the JSON and the CSV.
 - `GET /stats/agents` takes `collection` and `shadow agents` takes `--collection <name>` to
   aggregate only the traces in one collection, as the tool and model usage views already
   could: which agents a set of collected regressions belongs to, and what they cost.

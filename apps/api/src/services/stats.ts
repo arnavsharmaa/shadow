@@ -110,6 +110,8 @@ export interface AgentTrendQuery {
   from?: string;
   to?: string;
   project?: string;
+  /** Only traces in the collection with this name. */
+  collection?: string;
 }
 
 export interface AgentTrendPoint {
@@ -160,12 +162,14 @@ export async function agentTrend(
     .innerJoin(projects, eq(projects.id, agents.projectId))
     .where(and(...agentFilters));
   if (matching.length === 0) throw ApiError.notFound("agent", agentSlug);
-  const series = await trendSeries(ctx, query, [
+  const scope: SQL[] = [
     inArray(
       traces.agentId,
       matching.map((m) => m.id),
     ),
-  ]);
+  ];
+  if (query.collection) scope.push(inCollection(query.collection));
+  const series = await trendSeries(ctx, query, scope);
   return { agent: agentSlug, project: query.project ?? null, ...series };
 }
 

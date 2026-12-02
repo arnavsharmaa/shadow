@@ -109,6 +109,41 @@ describe("GET /stats/agents/:agentSlug/timeseries", () => {
     expect(badFormat.statusCode).toBe(400);
   });
 
+  it("narrows the buckets to the traces of a collection", async () => {
+    const query = "bucket=day&from=2026-09-01T00:00:00.000Z&to=2026-09-02T12:00:00.000Z";
+    const all = await trend(query);
+    expect(all.points.map((p) => p.traces)).toEqual([1, 1]);
+    const created = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/collections",
+      payload: { name: "trend-scope", traceIds: ["trc_demo_refund_violation"] },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    try {
+      // The window keeps its buckets; only the collected run is counted in them.
+      const collected = await trend(`${query}&collection=trend-scope`);
+      expect(collected.points.map((p) => p.start)).toEqual(all.points.map((p) => p.start));
+      expect(collected.points.map((p) => p.traces)).toEqual([1, 0]);
+      expect(collected.points[0]).toEqual(all.points[0]);
+      expect(collected.points[1]).toMatchObject({ traces: 0, completed: 0, avgDurationMs: null });
+
+      // The CSV is narrowed the same way.
+      const csv = await t.app.inject({
+        url: `/api/v1/stats/agents/refund-agent/timeseries?${query}&collection=trend-scope&format=csv`,
+      });
+      const lines = csv.body.split("\r\n").filter((line) => line.length > 0);
+      expect(lines).toHaveLength(3);
+      expect(lines[2]).toBe("2026-09-02T00:00:00.000Z,0,0,0,0,,,0,0");
+
+      // A collection that does not exist holds no traces; the agent is still found.
+      const none = await trend(`${query}&collection=no-such-collection`);
+      expect(none.points.map((p) => p.traces)).toEqual([0, 0]);
+    } finally {
+      await t.app.inject({ method: "DELETE", url: "/api/v1/collections/trend-scope" });
+    }
+    expect((await trend(query)).points).toEqual(all.points);
+  });
+
   it("rejects unknown agents and oversized or inverted ranges", async () => {
     const missing = await t.app.inject({ url: "/api/v1/stats/agents/nobody/timeseries" });
     expect(missing.statusCode).toBe(404);

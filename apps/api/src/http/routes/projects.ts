@@ -91,6 +91,8 @@ function usageCsv<Row>(columns: readonly (keyof Row & string)[], rows: readonly 
 
 const agentTrendQuerySchema = agentStatsQuerySchema.extend({
   bucket: z.enum(["hour", "day"]).default("day"),
+  /** Only traces in the collection with this name. */
+  collection: z.string().max(64).optional(),
   /** `csv` answers the buckets as a spreadsheet instead of JSON. */
   format: z.enum(["json", "csv"]).default("json"),
 });

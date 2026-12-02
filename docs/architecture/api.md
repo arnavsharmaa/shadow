@@ -235,7 +235,7 @@ totals next to the previous period's with the change, then the busiest agents.
 responses that arrive without one (see [cost tracking](../concepts/cost-tracking.md)), sorted by
 provider and model. CLI: `shadow pricing [--provider anthropic]`.
 
-### `GET /api/v1/stats/agents/:agentSlug/timeseries?bucket=&from=&to=&project=&format=`
+### `GET /api/v1/stats/agents/:agentSlug/timeseries?bucket=&from=&to=&project=&collection=&format=`
 
 One agent's traces grouped into UTC buckets (`bucket=day`, the default, or `hour`):
 `{ agent, project, bucket, from, to, points }` where each point is `{ start, traces, completed,
@@ -244,7 +244,8 @@ Every bucket in the range is present, empty ones as zeros with `null` latencies,
 no gap handling. The window defaults to the 30 days (or 48 hours) up to `to`, which defaults to
 now; `from` and `to` snap to bucket boundaries and `to` is exclusive in the response. At most
 1000 buckets; `400` for larger or inverted ranges and `404` for an unknown agent (or one that is
-not in `project`). `format=csv` answers the buckets as a spreadsheet (`shadow-agent-trend.csv`:
+not in `project`). `collection` counts only the agent's traces in the collection with that name;
+the buckets stay the same, and an unknown name leaves them all empty. `format=csv` answers the buckets as a spreadsheet (`shadow-agent-trend.csv`:
 one row per bucket and one column per field, empty buckets included, with an empty cell where
 a latency is `null`). The Agents page charts it with a "Trend" button per agent, ending the window
 at the agent's latest run. CLI: `shadow trend <agent> [--bucket hour] [--metric
