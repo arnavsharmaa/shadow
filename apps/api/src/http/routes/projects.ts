@@ -113,6 +113,8 @@ const overviewQuerySchema = z.object({
   days: z.coerce.number().int().min(1).max(90).default(14),
   to: z.iso.datetime({ offset: true }).optional(),
   project: z.string().max(64).optional(),
+  /** Only traces in the collection with this name. */
+  collection: z.string().max(64).optional(),
 });
 
 export const projectRoutes: FastifyPluginAsyncZod = async (app) => {

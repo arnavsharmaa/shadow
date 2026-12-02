@@ -210,4 +210,53 @@ describe("GET /stats/overview", () => {
     expect((await t.app.inject({ url: "/api/v1/stats/overview?days=0" })).statusCode).toBe(400);
     expect((await t.app.inject({ url: "/api/v1/stats/overview" })).statusCode).toBe(200);
   });
+
+  it("summarises only the traces of a collection", async () => {
+    const window = "days=3&to=2026-09-03T00:00:00.000Z";
+    const overviewOf = async (extra: string) => {
+      const response = await t.app.inject({ url: `/api/v1/stats/overview?${window}${extra}` });
+      expect(response.statusCode, response.body).toBe(200);
+      return json<Overview>(response);
+    };
+    const all = await overviewOf("");
+    const created = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/collections",
+      payload: { name: "overview-scope", traceIds: ["trc_demo_refund_violation"] },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    try {
+      // Totals, the daily series and the busiest agents all cover the one collected run.
+      const collected = await overviewOf("&collection=overview-scope");
+      expect(collected.totals).toMatchObject({
+        traces: 1,
+        completed: 0,
+        failed: 1,
+        failureRate: 1,
+        policyViolations: 1,
+        agents: 1,
+      });
+      expect(collected.totals.totalEstimatedCost).toBeGreaterThan(0);
+      expect(collected.totals.totalEstimatedCost).toBeLessThan(all.totals.totalEstimatedCost);
+      expect(collected.previous).toMatchObject({ traces: 0, failureRate: null });
+      expect(collected.daily.map((p) => p.start)).toEqual(all.daily.map((p) => p.start));
+      expect(collected.daily.map((p) => p.traces)).toEqual([0, 1, 0, 0]);
+      expect(collected.topAgents).toHaveLength(1);
+      expect(collected.topAgents[0]).toMatchObject({ agentSlug: "refund-agent", traces: 1 });
+
+      // The project filter still applies on top.
+      const otherProject = await overviewOf("&collection=overview-scope&project=no-such-project");
+      expect(otherProject.totals.traces).toBe(0);
+      expect(otherProject.topAgents).toEqual([]);
+
+      // A collection that does not exist holds no traces.
+      const none = await overviewOf("&collection=no-such-collection");
+      expect(none.totals).toMatchObject({ traces: 0, failureRate: null, agents: 0 });
+      expect(none.daily.every((p) => p.traces === 0)).toBe(true);
+      expect(none.topAgents).toEqual([]);
+    } finally {
+      await t.app.inject({ method: "DELETE", url: "/api/v1/collections/overview-scope" });
+    }
+    expect(await overviewOf("")).toEqual(all);
+  });
 });

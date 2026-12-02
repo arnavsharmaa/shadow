@@ -450,6 +450,8 @@ export interface OverviewQuery {
   days: number;
   to?: string;
   project?: string;
+  /** Only traces in the collection with this name. */
+  collection?: string;
 }
 
 export interface Overview {
@@ -467,10 +469,11 @@ async function totalsBetween(
   ctx: ServiceContext,
   from: string,
   to: string,
-  project: string | undefined,
+  only: Pick<OverviewQuery, "project" | "collection">,
 ): Promise<OverviewTotals> {
   const filters: SQL[] = [gte(traces.startedAt, from), lt(traces.startedAt, to)];
-  if (project) filters.push(eq(projects.slug, project));
+  if (only.project) filters.push(eq(projects.slug, only.project));
+  if (only.collection) filters.push(inCollection(only.collection));
   const durationMs = sql<number>`coalesce(${traces.durationMs}, (${traces.metrics}->>'durationMs')::float, 0)`;
   const [row] = await ctx.handle.db
     .select({
@@ -531,11 +534,13 @@ export async function overview(ctx: ServiceContext, query: OverviewQuery): Promi
       ),
     );
   }
+  if (query.collection) scope.push(inCollection(query.collection));
+  const only = { project: query.project, collection: query.collection };
   const [totals, previous, daily, agentsInWindow] = await Promise.all([
-    totalsBetween(ctx, from, to, query.project),
-    totalsBetween(ctx, previousFrom, from, query.project),
+    totalsBetween(ctx, from, to, only),
+    totalsBetween(ctx, previousFrom, from, only),
     trendSeries(ctx, { bucket: "day", from, to, project: query.project }, scope),
-    agentStats(ctx, { from, to, project: query.project }),
+    agentStats(ctx, { from, to, ...only }),
   ]);
   return {
     from,

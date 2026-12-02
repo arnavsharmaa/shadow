@@ -218,9 +218,10 @@ one column per field, the header alone when nothing was called). CLI: `shadow to
 the explorer filtered by that tool, and each error count to the traces in which it failed; the
 Agents page lists an agent's tools under its trend.
 
-### `GET /api/v1/stats/overview?days=&to=&project=`
+### `GET /api/v1/stats/overview?days=&to=&project=&collection=`
 
-Everything the Overview page shows in one call, for the window of `days` days (1 to 90, default 14) ending at `to` (default now), optionally for one project: `{ from, to, previousFrom,
+Everything the Overview page shows in one call, for the window of `days` days (1 to 90, default 14) ending at `to` (default now), optionally for one project or for the traces in one
+collection (`collection` is its name; an unknown name answers zeros): `{ from, to, previousFrom,
 totals, previous, daily, topAgents }`. `totals` is `{ traces, completed, failed, running,
 failureRate, policyViolations, toolErrors, totalEstimatedCost, totalTokens, p95DurationMs,
 agents }`; `previous` is the same for the window of the same length just before `from`, so

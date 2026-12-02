@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /stats/overview` takes `collection`: the totals, the previous period, the daily series
+  and the busiest agents then cover only the traces in that collection.
 - `GET /stats/agents/:agentSlug/timeseries` takes `collection` to count only the agent's
   traces in one collection, bucket by bucket, in the JSON and the CSV.
 - `GET /stats/agents` takes `collection` and `shadow agents` takes `--collection <name>` to
