@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /audit` takes `targetType` and `targetId` to list or export the entries about one kind
+  of resource or one resource: the history of a collection, an alert rule or an API key.
 - `GET /audit` takes `from` and `to` to list or export only the entries recorded in a time
   range: what happened during an incident, or since the last review.
 - `shadow overview` and `shadow trend <agent>` take `--collection <name>` to cover only the

@@ -104,6 +104,8 @@ export async function listAudit(
   if (query.traceId) filters.push(eq(auditLog.traceId, query.traceId));
   if (query.action) filters.push(eq(auditLog.action, query.action));
   if (query.actor) filters.push(eq(auditLog.actor, query.actor));
+  if (query.targetType) filters.push(eq(auditLog.targetType, query.targetType));
+  if (query.targetId) filters.push(eq(auditLog.targetId, query.targetId));
   if (query.from && query.to && Date.parse(query.from) > Date.parse(query.to)) {
     throw ApiError.badRequest("from must not be after to");
   }

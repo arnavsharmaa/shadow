@@ -1,5 +1,5 @@
 import { VirtualClock } from "@shadow/core";
-import type { AuditEntry } from "@shadow/schemas";
+import type { AlertRule, AuditEntry, Collection } from "@shadow/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, json, type TestApp } from "../helpers.js";
 
@@ -109,5 +109,66 @@ describe("audit log time range", () => {
     expect(await statusOf("from=2026-10-01T12:00:00.000Z&to=2026-10-01T10:00:00.000Z")).toBe(400);
     // A single instant is a valid range.
     expect(await statusOf("from=2026-10-01T11:00:00.000Z&to=2026-10-01T11:00:00.000Z")).toBe(200);
+  });
+});
+
+describe("audit log target filters", () => {
+  it("keeps the entries about one kind of resource, or about one resource", async () => {
+    const incident = (await page("action=collection.created")).items[0]?.targetId ?? "";
+    expect(incident).not.toBe("");
+    // 13:00 a second collection and an alert rule appear.
+    clock.advance(HOUR);
+    const created = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/collections",
+      payload: { name: "other" },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const other = json<{ collection: Collection }>(created).collection.id;
+    const ruled = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/alerts/rules",
+      payload: { name: "tool errors", metric: "tool_errors", threshold: 1 },
+    });
+    expect(ruled.statusCode, ruled.body).toBe(201);
+    const rule = json<AlertRule>(ruled).id;
+
+    expect(await actions("targetType=collection")).toEqual([
+      "collection.created",
+      "collection.deleted",
+      "collection.updated",
+      "collection.created",
+    ]);
+    expect(await actions("targetType=alert")).toEqual(["alert.created"]);
+    expect(await actions(`targetId=${incident}`)).toEqual([
+      "collection.deleted",
+      "collection.updated",
+      "collection.created",
+    ]);
+    expect(await actions(`targetType=collection&targetId=${other}`)).toEqual([
+      "collection.created",
+    ]);
+    expect((await page(`targetId=${rule}`)).items).toMatchObject([
+      { action: "alert.created", targetType: "alert", targetId: rule },
+    ]);
+
+    // The filters narrow each other and the time range.
+    expect(await actions(`targetType=alert&targetId=${incident}`)).toEqual([]);
+    expect(await actions(`targetId=${incident}&from=2026-10-01T11:30:00.000Z`)).toEqual([
+      "collection.deleted",
+    ]);
+    expect(await actions("targetType=collection&action=collection.updated")).toEqual([
+      "collection.updated",
+    ]);
+    // An unknown kind matches nothing; an oversized one is refused.
+    expect(await actions("targetType=spaceship")).toEqual([]);
+    const oversized = await t.app.inject({ url: `/api/v1/audit?targetType=${"x".repeat(33)}` });
+    expect(oversized.statusCode).toBe(400);
+
+    // The CSV export is narrowed the same way.
+    const csv = await t.app.inject({ url: "/api/v1/audit?format=csv&targetType=alert" });
+    const lines = csv.body.split("\r\n").filter((line) => line.length > 0);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain(`,alert.created,alert,${rule},`);
   });
 });

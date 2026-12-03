@@ -309,4 +309,15 @@ describe("auditListQuerySchema", () => {
     expect(auditListQuerySchema.safeParse({ to: "2026-10-01" }).success).toBe(false);
     expect(auditListQuerySchema.safeParse({ limit: 501 }).success).toBe(false);
   });
+
+  it("takes the kind and the id of the resource an entry is about", () => {
+    expect(auditListQuerySchema.parse({ targetType: "collection", targetId: "col_1" })).toEqual({
+      targetType: "collection",
+      targetId: "col_1",
+      limit: 100,
+      format: "json",
+    });
+    expect(auditListQuerySchema.safeParse({ targetType: "x".repeat(33) }).success).toBe(false);
+    expect(auditListQuerySchema.safeParse({ targetId: "x".repeat(129) }).success).toBe(false);
+  });
 });

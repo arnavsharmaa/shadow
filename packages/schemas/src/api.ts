@@ -644,6 +644,10 @@ export const auditListQuerySchema = cursorPageQuerySchema.extend({
   traceId: idSchema.optional(),
   action: z.string().max(64).optional(),
   actor: z.string().max(128).optional(),
+  /** Only entries about this kind of resource, e.g. `collection`, `alert` or `key`. */
+  targetType: z.string().max(32).optional(),
+  /** Only entries about the resource with this id. */
+  targetId: z.string().max(128).optional(),
   /** Only entries recorded at or after this instant. */
   from: z.iso.datetime({ offset: true }).optional(),
   /** Only entries recorded at or before this instant. */
