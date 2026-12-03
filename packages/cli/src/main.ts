@@ -3362,6 +3362,10 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .option("--trace <traceId>", "only entries about this trace")
     .option("--action <action>", "e.g. trace.deleted, fork.created, replay.run, traces.pruned")
     .option("--by <actor>", "only entries by this actor")
+    .option("--target-type <type>", "only entries about this kind of resource, e.g. collection")
+    .option("--target <id>", "only entries about the resource with this id")
+    .option("--from <cutoff>", "recorded at or after (ISO timestamp or age such as 7d)", cutoff)
+    .option("--to <cutoff>", "recorded at or before (ISO timestamp or age such as 1h)", cutoff)
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON instead of a table")
     .option("--csv", "export every matching entry as CSV (newest first, up to 10,000)")
@@ -3371,15 +3375,28 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         trace?: string;
         action?: string;
         by?: string;
+        targetType?: string;
+        target?: string;
+        from?: string;
+        to?: string;
         limit: number;
         json?: boolean;
         csv?: boolean;
         out?: string;
       }) => {
+        const filters = {
+          traceId: opts.trace,
+          action: opts.action,
+          actor: opts.by,
+          targetType: opts.targetType,
+          targetId: opts.target,
+          from: opts.from,
+          to: opts.to,
+        };
         if (opts.csv || opts.out) {
           const { bytes, headers } = await client().download(
             "/api/v1/audit",
-            { traceId: opts.trace, action: opts.action, actor: opts.by, format: "csv" },
+            { ...filters, format: "csv" },
             "text/csv",
           );
           const text = new TextDecoder().decode(bytes);
@@ -3395,7 +3412,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         }
         const page = await client().get<{ items: AuditEntry[]; nextCursor: string | null }>(
           "/api/v1/audit",
-          { traceId: opts.trace, action: opts.action, actor: opts.by, limit: opts.limit },
+          { ...filters, limit: opts.limit },
         );
         if (opts.json) return json(page);
         if (page.items.length === 0) return out("no audit entries");

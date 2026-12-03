@@ -1026,7 +1026,9 @@ The `actor` is whatever the client sends in the `x-shadow-actor` header: the CLI
 `_.@:+/-`, up to 128 characters) are stored as `anonymous`; retention sweeps are recorded as
 `system:retention`. The actor is self-reported until Shadow has per-user authentication, so
 treat the log as an operational record, not as proof of identity. CLI: `shadow audit [--trace
-<traceId>] [--action <action>] [--by <actor>]`; the web app lists it at `/audit`.
+<traceId>] [--action <action>] [--by <actor>] [--target-type <type>] [--target <id>] [--from
+7d] [--to 1h]`, where `--from` and `--to` take an ISO timestamp or an age; the web app lists it
+at `/audit`.
 
 `format=csv` returns every matching entry as one `text/csv` document instead (newest first,
 columns `at, actor, action, targetType, targetId, traceId, requestId, details` with `details`

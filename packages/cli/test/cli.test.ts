@@ -1989,6 +1989,47 @@ describe("shadow cli", () => {
     expect(empty.captured.out.join("\n")).toContain("no audit entries");
   });
 
+  it("narrows the audit log to a resource and a time range", async () => {
+    const api = fakeApi({
+      "GET /api/v1/audit": () => ({ body: { items: [], nextCursor: null } }),
+    });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(
+      await runWith(api, [
+        "audit",
+        "--target-type",
+        "collection",
+        "--target",
+        "col_1",
+        "--from",
+        "2026-10-01T10:00:00Z",
+        "--to",
+        "2026-10-01T12:00:00+02:00",
+      ]),
+    ).toBe(0);
+    // Timestamps reach the API normalised to UTC.
+    expect(lastParams()).toEqual({
+      targetType: "collection",
+      targetId: "col_1",
+      from: "2026-10-01T10:00:00.000Z",
+      to: "2026-10-01T10:00:00.000Z",
+      limit: "50",
+    });
+
+    // An age counts back from now, and the CSV export takes the same filters.
+    const before = Date.now();
+    expect(await runWith(api, ["audit", "--from", "7d", "--target-type", "key", "--csv"])).toBe(0);
+    const csv = lastParams();
+    expect(csv).toMatchObject({ targetType: "key", format: "csv" });
+    expect(csv.limit).toBeUndefined();
+    const from = Date.parse(csv.from ?? "");
+    expect(from).toBeGreaterThanOrEqual(before - 7 * 86_400_000);
+    expect(from).toBeLessThanOrEqual(Date.now() - 7 * 86_400_000);
+
+    expect(await runWith(api, ["audit", "--from", "last tuesday"])).toBe(2);
+  });
+
   it("exports the audit log as CSV to stdout or a file", async () => {
     const csv =
       'at,actor,action,targetType,targetId,traceId,requestId,details\r\n2026-10-04T09:00:00.000Z,arnav,fork.created,branch,br_1,trc_1,,"{""name"":""x""}"\r\n';
