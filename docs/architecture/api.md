@@ -1136,6 +1136,8 @@ stored are never held. Requires the bearer token when `SHADOW_API_TOKEN` is set.
 `traceId` matches the base trace or the target trace of a cross-trace comparison.
 `outcome=changed` keeps the comparisons whose target ended with a different outcome than the
 base and `outcome=same` the ones where it did not: which forks changed how the run ended.
+CLI: `shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same]`; without
+a trace it lists comparisons across traces, with a `TRACE` column for the base's trace.
 
 ### `POST /api/v1/comparisons`
 

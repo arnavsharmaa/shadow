@@ -256,6 +256,7 @@ shadow traces share trc_demo_refund_violation --expires 2d --note "for the payme
 shadow traces import http://localhost:4000/api/v1/shared/shs_…
 shadow compare <baseBranchId> <targetBranchId>
 shadow comparisons list trc_demo_refund_violation
+shadow comparisons list --outcome changed           # every fork that changed how a run ended
 ```
 
 In this repository run it with `pnpm --filter @shadow/cli exec tsx src/cli.ts …` or build it (`pnpm build`) and use `packages/cli/bin/shadow.js`. Set `--endpoint` or `SHADOW_ENDPOINT` for a non-default API.

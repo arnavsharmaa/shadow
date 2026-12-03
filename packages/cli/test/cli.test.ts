@@ -3881,6 +3881,24 @@ describe("shadow cli", () => {
     });
     expect(await runWith(none, ["comparisons", "list", "trc_1"])).toBe(0);
     expect(none.captured.out.join("\n")).toContain("no comparisons found");
+
+    // Without a trace the list spans traces: the filters travel and each row names its trace.
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    api.captured.out.length = 0;
+    expect(await runWith(api, ["comparisons", "list", "trc_1"])).toBe(0);
+    expect(api.captured.out[0]).not.toMatch(/\bTRACE\b/);
+    api.captured.out.length = 0;
+    expect(
+      await runWith(api, ["comparisons", "list", "--outcome", "changed", "--branch", "br_main"]),
+    ).toBe(0);
+    expect(lastParams()).toEqual({ branchId: "br_main", outcome: "changed", limit: "50" });
+    const [header, , row] = api.captured.out.join("\n").split("\n");
+    expect(header).toMatch(/^COMPARISON\s+CREATED\s+TRACE\s+BASE\s+TARGET\s+OUTCOME/);
+    expect(row).toMatch(/^cmp_1\s+2026-09-03T10:00:00\.000Z\s+trc_1\s+main\s+main \(trc_2\)/);
+    expect(await runWith(api, ["comparisons", "list", "trc_1", "--outcome", "same"])).toBe(0);
+    expect(lastParams()).toEqual({ traceId: "trc_1", outcome: "same", limit: "50" });
+    expect(await runWith(api, ["comparisons", "list", "--outcome", "different"])).toBe(2);
   });
 
   it("archives bundles before deleting when pruning with --archive", async () => {

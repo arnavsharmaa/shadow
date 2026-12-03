@@ -4133,39 +4133,63 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
 
   comparisonsCmd
     .command("list")
-    .description("list saved comparisons involving a trace, newest first")
-    .argument("<traceId>", "trace id")
+    .description("list saved comparisons, newest first: all of them or those involving a trace")
+    .argument("[traceId]", "only comparisons involving this trace")
+    .option("--branch <branchId>", "only comparisons with this branch on either side")
+    .option(
+      "--outcome <outcome>",
+      "only comparisons whose outcome is 'changed' or 'same'",
+      comparisonOutcome,
+    )
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON")
-    .action(async (traceId: string, opts: { limit: number; json?: boolean }) => {
-      const page = await client().get<Page<Comparison>>("/api/v1/comparisons", {
-        traceId,
-        limit: opts.limit,
-      });
-      if (opts.json) return json(page);
-      if (page.items.length === 0) return out("no comparisons found");
-      out(
-        table(
-          ["COMPARISON", "CREATED", "BASE", "TARGET", "OUTCOME", "FIRST DIVERGENCE"],
-          page.items.map((c) => [
-            c.id,
-            c.createdAt,
-            c.result.base.name,
-            `${c.result.target.name}${c.targetTraceId && c.targetTraceId !== traceId ? ` (${c.targetTraceId})` : ""}`,
-            c.result.outcome.changed ? "changed" : "same",
-            c.result.firstDivergence
-              ? truncate(
-                  `#${c.result.firstDivergence.sequence} ${c.result.firstDivergence.summary}`,
-                  60,
-                )
-              : "identical",
-          ]),
-        ),
-      );
-      out(
-        `${page.items.length} comparison(s)${page.nextCursor ? " (more available; raise --limit)" : ""}`,
-      );
-    });
+    .action(
+      async (
+        traceId: string | undefined,
+        opts: { branch?: string; outcome?: string; limit: number; json?: boolean },
+      ) => {
+        const page = await client().get<Page<Comparison>>("/api/v1/comparisons", {
+          traceId,
+          branchId: opts.branch,
+          outcome: opts.outcome,
+          limit: opts.limit,
+        });
+        if (opts.json) return json(page);
+        if (page.items.length === 0) return out("no comparisons found");
+        // Without a trace the list spans traces, so each row names the base's trace.
+        const across = traceId === undefined;
+        out(
+          table(
+            [
+              "COMPARISON",
+              "CREATED",
+              ...(across ? ["TRACE"] : []),
+              "BASE",
+              "TARGET",
+              "OUTCOME",
+              "FIRST DIVERGENCE",
+            ],
+            page.items.map((c) => [
+              c.id,
+              c.createdAt,
+              ...(across ? [c.traceId] : []),
+              c.result.base.name,
+              `${c.result.target.name}${c.targetTraceId && c.targetTraceId !== traceId ? ` (${c.targetTraceId})` : ""}`,
+              c.result.outcome.changed ? "changed" : "same",
+              c.result.firstDivergence
+                ? truncate(
+                    `#${c.result.firstDivergence.sequence} ${c.result.firstDivergence.summary}`,
+                    60,
+                  )
+                : "identical",
+            ]),
+          ),
+        );
+        out(
+          `${page.items.length} comparison(s)${page.nextCursor ? " (more available; raise --limit)" : ""}`,
+        );
+      },
+    );
 
   comparisonsCmd
     .command("show")
@@ -4470,6 +4494,13 @@ const GROUP_DIMENSIONS = ["agent", "project", "status", "outcome", "tag", "day"]
 function groupDimension(value: string): string {
   if (!GROUP_DIMENSIONS.includes(value))
     throw new InvalidArgumentError(`expected one of ${GROUP_DIMENSIONS.join(", ")}`);
+  return value;
+}
+
+/** Commander parser for `--outcome`: whether a comparison's two branches ended alike. */
+function comparisonOutcome(value: string): string {
+  if (value !== "changed" && value !== "same")
+    throw new InvalidArgumentError("expected 'changed' or 'same'");
   return value;
 }
 

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow comparisons list` no longer needs a trace: without one it lists saved comparisons
+  across traces, and `--branch <branchId>` and `--outcome changed|same` narrow either form.
 - `GET /comparisons` takes `outcome=changed|same` to list only the saved comparisons whose
   target branch ended differently from the base, or only the ones where it did not.
 - `shadow audit` takes `--target-type <type>`, `--target <id>`, `--from` and `--to` (ISO
