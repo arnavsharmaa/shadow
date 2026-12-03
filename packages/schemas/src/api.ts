@@ -723,7 +723,10 @@ export const createComparisonBodySchema = z.object({
 export const comparisonListQuerySchema = cursorPageQuerySchema.extend({
   traceId: idSchema.optional(),
   branchId: idSchema.optional(),
+  /** Only comparisons whose target ended differently from the base (`changed`) or alike (`same`). */
+  outcome: z.enum(["changed", "same"]).optional(),
 });
+export type ComparisonListQuery = z.infer<typeof comparisonListQuerySchema>;
 
 /** Portable, self-contained export of a trace and all its branches. */
 export const traceExportSchema = z.object({

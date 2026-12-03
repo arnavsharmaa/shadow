@@ -1,6 +1,6 @@
 import { compareBranches } from "@shadow/core";
-import type { Comparison, Fork } from "@shadow/schemas";
-import { and, desc, eq, lt, or, type SQL } from "drizzle-orm";
+import type { Comparison, ComparisonListQuery, Fork } from "@shadow/schemas";
+import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
 import { comparisons, forks } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
@@ -87,7 +87,7 @@ function decodeComparisonCursor(raw: string | undefined): ComparisonCursor | nul
 /** Newest first, keyset-paginated on (createdAt, id). */
 export async function listComparisons(
   ctx: ServiceContext,
-  query: { traceId?: string; branchId?: string; limit: number; cursor?: string },
+  query: ComparisonListQuery,
 ): Promise<{ items: Comparison[]; nextCursor: string | null }> {
   const filters: SQL[] = [];
   const after = decodeComparisonCursor(query.cursor);
@@ -114,6 +114,11 @@ export async function listComparisons(
         eq(comparisons.targetBranchId, query.branchId),
       ) as SQL,
     );
+  }
+  if (query.outcome) {
+    // The stored result says whether the two branches ended with the same outcome.
+    const changed = query.outcome === "changed" ? "true" : "false";
+    filters.push(sql`${comparisons.result}->'outcome'->>'changed' = ${changed}`);
   }
   const base = ctx.handle.db.select().from(comparisons);
   const rows = await (filters.length > 0 ? base.where(and(...filters)) : base)

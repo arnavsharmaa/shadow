@@ -4,6 +4,7 @@ import {
   auditListQuerySchema,
   batchCounterfactualBodySchema,
   collectionTracesBodySchema,
+  comparisonListQuerySchema,
   createAlertRuleBodySchema,
   createCollectionBodySchema,
   createShareBodySchema,
@@ -285,6 +286,17 @@ describe("importAnthropicBodySchema", () => {
         messages: [{ role: "user", content: [{ text: "x" }] }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("comparisonListQuerySchema", () => {
+  it("pages by 200 and filters by trace, branch and outcome", () => {
+    expect(comparisonListQuerySchema.parse({})).toEqual({ limit: 200 });
+    expect(
+      comparisonListQuerySchema.parse({ traceId: "trc_1", branchId: "br_1", outcome: "same" }),
+    ).toEqual({ traceId: "trc_1", branchId: "br_1", outcome: "same", limit: 200 });
+    expect(comparisonListQuerySchema.parse({ outcome: "changed" }).outcome).toBe("changed");
+    expect(comparisonListQuerySchema.safeParse({ outcome: "different" }).success).toBe(false);
   });
 });
 

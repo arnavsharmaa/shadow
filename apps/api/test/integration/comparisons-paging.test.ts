@@ -80,4 +80,56 @@ describe("comparison pagination", () => {
     const bad = await t.app.inject({ method: "GET", url: "/api/v1/comparisons?cursor=nope" });
     expect(bad.statusCode).toBe(400);
   });
+
+  it("filters by whether the outcome changed", async () => {
+    const list = async (query: string) => {
+      const response = await t.app.inject({ url: `/api/v1/comparisons?${query}` });
+      expect(response.statusCode, response.body).toBe(200);
+      return json<Page>(response);
+    };
+    const ids = (page: Page) => page.items.map((c) => c.id);
+    const emptyTrace = async (name: string) =>
+      json<Trace>(
+        await t.app.inject({
+          method: "POST",
+          url: "/api/v1/traces",
+          payload: { project: "p", agent: "a", name },
+        }),
+      );
+    // Two runs without events have no outcome, so comparing them changes nothing; the five
+    // comparisons of the recorded refund against an empty run all did.
+    const [left, right] = [await emptyTrace("left"), await emptyTrace("right")];
+    t.services.clock.advance(1000);
+    const same = json<Comparison>(
+      await t.app.inject({
+        method: "POST",
+        url: "/api/v1/comparisons",
+        payload: { baseBranchId: left.rootBranchId, targetBranchId: right.rootBranchId },
+      }),
+    );
+    expect(same.result.outcome.changed).toBe(false);
+
+    expect(ids(await list(""))).toHaveLength(6);
+    expect(ids(await list("outcome=same"))).toEqual([same.id]);
+    const changed = await list("outcome=changed");
+    expect(ids(changed).sort()).toEqual([...created].sort());
+    expect(changed.items.every((c) => c.result.outcome.changed)).toBe(true);
+
+    // The filter narrows the trace and branch filters, and pages like the unfiltered list.
+    expect(ids(await list(`traceId=${traceId}&outcome=same`))).toEqual([]);
+    expect(ids(await list(`traceId=${left.id}&outcome=same`))).toEqual([same.id]);
+    expect(ids(await list(`branchId=${right.rootBranchId}&outcome=changed`))).toEqual([]);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const suffix: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+      const page: Page = await list(`outcome=changed&limit=2${suffix}`);
+      seen.push(...ids(page));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(ids(changed));
+
+    const invalid = await t.app.inject({ url: "/api/v1/comparisons?outcome=different" });
+    expect(invalid.statusCode).toBe(400);
+  });
 });

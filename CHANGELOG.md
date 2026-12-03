@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /comparisons` takes `outcome=changed|same` to list only the saved comparisons whose
+  target branch ended differently from the base, or only the ones where it did not.
 - `shadow audit` takes `--target-type <type>`, `--target <id>`, `--from` and `--to` (ISO
   timestamps or ages such as `7d`), for the table and the CSV export alike.
 - `GET /audit` takes `targetType` and `targetId` to list or export the entries about one kind

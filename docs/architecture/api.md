@@ -44,7 +44,8 @@ Two paginated shapes exist:
 - **Trace listing**: `{ items: TraceSummary[], nextCursor: string | null, total: number }`.
   The cursor encodes an offset; `limit` is 1–200, default 50.
 
-`GET /comparisons` returns the page shape but always `nextCursor: null` (bounded by `limit`).
+`GET /comparisons` and `GET /audit` use the first shape with a cursor that encodes the last
+returned row, newest first.
 
 ### Errors
 
@@ -1128,11 +1129,13 @@ stored are never held. Requires the bearer token when `SHADOW_API_TOKEN` is set.
 
 ## Comparisons
 
-### `GET /api/v1/comparisons?traceId=&branchId=&limit=`
+### `GET /api/v1/comparisons?traceId=&branchId=&outcome=&limit=`
 
 `{ items: Comparison[], nextCursor }`, newest first, keyset-paginated (`limit` 1–1000, default
 200; pass `nextCursor` back as `cursor`). `branchId` matches either side;
 `traceId` matches the base trace or the target trace of a cross-trace comparison.
+`outcome=changed` keeps the comparisons whose target ended with a different outcome than the
+base and `outcome=same` the ones where it did not: which forks changed how the run ended.
 
 ### `POST /api/v1/comparisons`
 
