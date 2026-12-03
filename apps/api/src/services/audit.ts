@@ -1,6 +1,6 @@
 import { toJson } from "@shadow/core";
 import type { AuditAction, AuditEntry, AuditListQuery, JsonObject } from "@shadow/schemas";
-import { and, desc, eq, lt, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte, type SQL } from "drizzle-orm";
 import { auditLog } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
@@ -104,6 +104,11 @@ export async function listAudit(
   if (query.traceId) filters.push(eq(auditLog.traceId, query.traceId));
   if (query.action) filters.push(eq(auditLog.action, query.action));
   if (query.actor) filters.push(eq(auditLog.actor, query.actor));
+  if (query.from && query.to && Date.parse(query.from) > Date.parse(query.to)) {
+    throw ApiError.badRequest("from must not be after to");
+  }
+  if (query.from) filters.push(gte(auditLog.at, query.from));
+  if (query.to) filters.push(lte(auditLog.at, query.to));
   const rows = await ctx.handle.db
     .select()
     .from(auditLog)

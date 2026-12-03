@@ -1008,12 +1008,14 @@ matrices, replays, branch renames and deletions, comparisons, artifacts, batches
 cancelled) and shared views. Ingestion and trace creation are not, to keep the log about
 decisions rather than traffic. Entries outlive the traces they mention.
 
-### `GET /api/v1/audit?traceId=&action=&actor=&cursor=&limit=`
+### `GET /api/v1/audit?traceId=&action=&actor=&from=&to=&cursor=&limit=`
 
 `{ items: [AuditEntry], nextCursor }`, newest first (`limit` 1 to 500, default 100), where an
 `AuditEntry` is `{ id, at, actor, action, targetType, targetId, traceId, details, requestId }`.
 `details` holds what changed (for example a fork's overrides, a rename, a prune's cutoff and up
-to 100 deleted trace ids) and passes through server-side redaction.
+to 100 deleted trace ids) and passes through server-side redaction. `from` and `to` (ISO
+timestamps, both optional and inclusive) keep the entries recorded in that range; `400` when
+`from` is after `to`.
 
 The `actor` is whatever the client sends in the `x-shadow-actor` header: the CLI sends
 `--actor`, `SHADOW_ACTOR` or the OS user name, the web app sends `NEXT_PUBLIC_SHADOW_ACTOR` or

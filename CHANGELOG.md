@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /audit` takes `from` and `to` to list or export only the entries recorded in a time
+  range: what happened during an incident, or since the last review.
 - `shadow overview` and `shadow trend <agent>` take `--collection <name>` to cover only the
   traces in one collection; the overview's heading names it.
 - `GET /stats/overview` takes `collection`: the totals, the previous period, the daily series

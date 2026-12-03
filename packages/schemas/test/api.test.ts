@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  auditListQuerySchema,
   batchCounterfactualBodySchema,
   collectionTracesBodySchema,
   createAlertRuleBodySchema,
@@ -284,5 +285,28 @@ describe("importAnthropicBodySchema", () => {
         messages: [{ role: "user", content: [{ text: "x" }] }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("auditListQuerySchema", () => {
+  it("defaults to a JSON page of 100 and takes a time range", () => {
+    expect(auditListQuerySchema.parse({})).toEqual({ limit: 100, format: "json" });
+    expect(
+      auditListQuerySchema.parse({
+        from: "2026-10-01T10:00:00.000Z",
+        to: "2026-10-01T14:00:00+02:00",
+        limit: "500",
+      }),
+    ).toMatchObject({
+      from: "2026-10-01T10:00:00.000Z",
+      to: "2026-10-01T14:00:00+02:00",
+      limit: 500,
+    });
+  });
+
+  it("rejects bounds that are not timestamps and oversized pages", () => {
+    expect(auditListQuerySchema.safeParse({ from: "yesterday" }).success).toBe(false);
+    expect(auditListQuerySchema.safeParse({ to: "2026-10-01" }).success).toBe(false);
+    expect(auditListQuerySchema.safeParse({ limit: 501 }).success).toBe(false);
   });
 });
