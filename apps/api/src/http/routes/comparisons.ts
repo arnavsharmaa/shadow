@@ -1,15 +1,92 @@
-import { comparisonListQuerySchema, createComparisonBodySchema, idSchema } from "@shadow/schemas";
+import {
+  comparisonListQuerySchema,
+  createComparisonBodySchema,
+  idSchema,
+  type Comparison,
+} from "@shadow/schemas";
 import { comparisonReportMarkdown } from "@shadow/core";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { createComparison, getComparison, listComparisons } from "../../services/comparisons.js";
 import { audit } from "../audit.js";
+import { csvLine } from "../csv.js";
+
+/** Comparisons a CSV export may hold; the JSON listing pages beyond this with cursors. */
+export const MAX_CSV_COMPARISONS = 5_000;
+const CSV_COLUMNS = [
+  "id",
+  "createdAt",
+  "traceId",
+  "targetTraceId",
+  "baseBranchId",
+  "baseBranch",
+  "targetBranchId",
+  "targetBranch",
+  "outcome",
+  "baseOutcome",
+  "targetOutcome",
+  "policy",
+  "divergenceSequence",
+  "divergence",
+  "costDelta",
+  "tokensDelta",
+  "durationMsDelta",
+  "toolCallsDelta",
+] as const;
+
+/** One comparison as a spreadsheet row: who was compared, what changed and by how much. */
+function csvRow(comparison: Comparison): unknown[] {
+  const r = comparison.result;
+  return [
+    comparison.id,
+    comparison.createdAt,
+    comparison.traceId,
+    comparison.targetTraceId,
+    comparison.baseBranchId,
+    r.base.name,
+    comparison.targetBranchId,
+    r.target.name,
+    r.outcome.changed ? "changed" : "same",
+    r.outcome.base?.label,
+    r.outcome.target?.label,
+    r.policy.changed ? "changed" : "same",
+    r.firstDivergence?.sequence,
+    r.firstDivergence?.summary,
+    r.metrics.totalEstimatedCost.delta,
+    r.metrics.totalTokens.delta,
+    r.metrics.durationMs.delta,
+    r.metrics.toolCalls.delta,
+  ];
+}
 
 export const comparisonRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/comparisons",
     { schema: { tags: ["comparisons"], querystring: comparisonListQuerySchema } },
-    async (request) => listComparisons(app.services, request.query),
+    async (request, reply) => {
+      const { format, ...query } = request.query;
+      if (format !== "csv") return listComparisons(app.services, query);
+      // Follow the cursors server-side so the caller gets one document, newest first.
+      const lines = [csvLine(CSV_COLUMNS)];
+      let cursor = query.cursor;
+      let count = 0;
+      let more = true;
+      while (more && count < MAX_CSV_COMPARISONS) {
+        const page = await listComparisons(app.services, {
+          ...query,
+          cursor,
+          limit: Math.min(200, MAX_CSV_COMPARISONS - count),
+        });
+        for (const comparison of page.items) lines.push(csvLine(csvRow(comparison)));
+        count += page.items.length;
+        more = page.nextCursor !== null && page.items.length > 0;
+        cursor = page.nextCursor ?? undefined;
+      }
+      reply.header("content-type", "text/csv; charset=utf-8");
+      reply.header("content-disposition", 'attachment; filename="shadow-comparisons.csv"');
+      reply.header("x-shadow-truncated", more ? "true" : "false");
+      return reply.send(lines.join(""));
+    },
   );
 
   app.post(

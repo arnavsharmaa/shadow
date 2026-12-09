@@ -87,7 +87,7 @@ function decodeComparisonCursor(raw: string | undefined): ComparisonCursor | nul
 /** Newest first, keyset-paginated on (createdAt, id). */
 export async function listComparisons(
   ctx: ServiceContext,
-  query: ComparisonListQuery,
+  query: Omit<ComparisonListQuery, "format">,
 ): Promise<{ items: Comparison[]; nextCursor: string | null }> {
   const filters: SQL[] = [];
   const after = decodeComparisonCursor(query.cursor);

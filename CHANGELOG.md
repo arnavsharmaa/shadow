@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /comparisons` takes `format=csv` and answers the matching comparisons as a spreadsheet,
+  one row each with both branches, whether the outcome and the policy decisions changed, the
+  first divergence and the cost, token, duration and tool-call deltas.
 - `shadow comparisons list` no longer needs a trace: without one it lists saved comparisons
   across traces, and `--branch <branchId>` and `--outcome changed|same` narrow either form.
 - `GET /comparisons` takes `outcome=changed|same` to list only the saved comparisons whose

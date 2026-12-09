@@ -132,4 +132,56 @@ describe("comparison pagination", () => {
     const invalid = await t.app.inject({ url: "/api/v1/comparisons?outcome=different" });
     expect(invalid.statusCode).toBe(400);
   });
+
+  it("exports the list as CSV with the same filters", async () => {
+    const rowsOf = (body: string) => body.split("\r\n").filter((line) => line.length > 0);
+    const listed = json<Page>(
+      await t.app.inject({ url: `/api/v1/comparisons?traceId=${traceId}` }),
+    ).items;
+    expect(listed).toHaveLength(5);
+    const response = await t.app.inject({
+      url: `/api/v1/comparisons?traceId=${traceId}&format=csv&limit=2`,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.headers["content-type"]).toContain("text/csv");
+    expect(response.headers["content-disposition"]).toContain("shadow-comparisons.csv");
+    expect(response.headers["x-shadow-truncated"]).toBe("false");
+    const [header, ...rows] = rowsOf(response.body);
+    expect(header).toBe(
+      "id,createdAt,traceId,targetTraceId,baseBranchId,baseBranch,targetBranchId,targetBranch," +
+        "outcome,baseOutcome,targetOutcome,policy,divergenceSequence,divergence," +
+        "costDelta,tokensDelta,durationMsDelta,toolCallsDelta",
+    );
+    // The CSV follows the cursors itself, newest first: `limit` only sizes the pages it reads.
+    expect(rows.map((row) => row.split(",")[0])).toEqual(listed.map((c) => c.id));
+
+    // Each row names both sides, says what changed and carries the deltas.
+    const first = listed[0] as Comparison;
+    const r = first.result;
+    expect(first.targetTraceId).not.toBeNull();
+    expect(r.outcome.changed).toBe(true);
+    const start =
+      `${first.id},${first.createdAt},${traceId},${first.targetTraceId},${first.baseBranchId},` +
+      `${r.base.name},${first.targetBranchId},${r.target.name},changed,`;
+    expect(rows[0]?.slice(0, start.length)).toBe(start);
+    const m = r.metrics;
+    const end = `,${m.totalEstimatedCost.delta},${m.totalTokens.delta},${m.durationMs.delta},${m.toolCalls.delta}`;
+    expect(rows[0]?.slice(-end.length)).toBe(end);
+
+    // The outcome filter narrows the rows like it narrows the JSON list.
+    const same = json<Page>(await t.app.inject({ url: "/api/v1/comparisons?outcome=same" })).items;
+    const sameCsv = await t.app.inject({ url: "/api/v1/comparisons?outcome=same&format=csv" });
+    expect(
+      rowsOf(sameCsv.body)
+        .slice(1)
+        .map((row) => row.split(",")[0]),
+    ).toEqual(same.map((c) => c.id));
+    const none = await t.app.inject({
+      url: `/api/v1/comparisons?traceId=${traceId}&outcome=same&format=csv`,
+    });
+    expect(rowsOf(none.body)).toHaveLength(1);
+
+    const invalid = await t.app.inject({ url: "/api/v1/comparisons?format=xml" });
+    expect(invalid.statusCode).toBe(400);
+  });
 });

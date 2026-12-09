@@ -1129,7 +1129,7 @@ stored are never held. Requires the bearer token when `SHADOW_API_TOKEN` is set.
 
 ## Comparisons
 
-### `GET /api/v1/comparisons?traceId=&branchId=&outcome=&limit=`
+### `GET /api/v1/comparisons?traceId=&branchId=&outcome=&limit=&format=`
 
 `{ items: Comparison[], nextCursor }`, newest first, keyset-paginated (`limit` 1–1000, default
 200; pass `nextCursor` back as `cursor`). `branchId` matches either side;
@@ -1138,6 +1138,13 @@ stored are never held. Requires the bearer token when `SHADOW_API_TOKEN` is set.
 base and `outcome=same` the ones where it did not: which forks changed how the run ended.
 CLI: `shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same]`; without
 a trace it lists comparisons across traces, with a `TRACE` column for the base's trace.
+
+`format=csv` returns every matching comparison as one `text/csv` document instead (newest
+first, one row each: `id, createdAt, traceId, targetTraceId, baseBranchId, baseBranch,
+targetBranchId, targetBranch, outcome, baseOutcome, targetOutcome, policy, divergenceSequence,
+divergence, costDelta, tokensDelta, durationMsDelta, toolCallsDelta`, where `outcome` and
+`policy` are `changed` or `same` and the deltas are target minus base), following the cursors
+server-side up to 5,000 comparisons; `x-shadow-truncated: true` says more match.
 
 ### `POST /api/v1/comparisons`
 

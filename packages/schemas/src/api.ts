@@ -725,6 +725,8 @@ export const comparisonListQuerySchema = cursorPageQuerySchema.extend({
   branchId: idSchema.optional(),
   /** Only comparisons whose target ended differently from the base (`changed`) or alike (`same`). */
   outcome: z.enum(["changed", "same"]).optional(),
+  /** `csv` answers every matching comparison (newest first, up to 5,000) as one row each. */
+  format: z.enum(["json", "csv"]).default("json"),
 });
 export type ComparisonListQuery = z.infer<typeof comparisonListQuerySchema>;
 
