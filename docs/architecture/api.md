@@ -1144,7 +1144,8 @@ first, one row each: `id, createdAt, traceId, targetTraceId, baseBranchId, baseB
 targetBranchId, targetBranch, outcome, baseOutcome, targetOutcome, policy, divergenceSequence,
 divergence, costDelta, tokensDelta, durationMsDelta, toolCallsDelta`, where `outcome` and
 `policy` are `changed` or `same` and the deltas are target minus base), following the cursors
-server-side up to 5,000 comparisons; `x-shadow-truncated: true` says more match.
+server-side up to 5,000 comparisons; `x-shadow-truncated: true` says more match. CLI: `shadow
+comparisons list [traceId] --csv [--out <file>]`, with the same filters.
 
 ### `POST /api/v1/comparisons`
 

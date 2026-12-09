@@ -3901,6 +3901,46 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["comparisons", "list", "--outcome", "different"])).toBe(2);
   });
 
+  it("exports saved comparisons as CSV to stdout or a file", async () => {
+    const csv =
+      "id,createdAt,traceId,targetTraceId,baseBranchId,baseBranch,targetBranchId,targetBranch,outcome\r\n" +
+      "cmp_2,2026-09-04T10:00:00.000Z,trc_1,,br_main,main,br_fork,limit-100,changed\r\n" +
+      "cmp_1,2026-09-03T10:00:00.000Z,trc_1,trc_2,br_main,main,br_other,main,same\r\n";
+    let truncated = "false";
+    const api = fakeApi({
+      "GET /api/v1/comparisons": () => ({
+        body: csv,
+        raw: true,
+        contentType: "text/csv",
+        headers: { "x-shadow-truncated": truncated },
+      }),
+    });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(
+      await runWith(api, ["comparisons", "list", "trc_1", "--outcome", "changed", "--csv"]),
+    ).toBe(0);
+    // The filters travel; --limit does not, since the export holds every match.
+    expect(lastParams()).toEqual({ traceId: "trc_1", outcome: "changed", format: "csv" });
+    expect(api.captured.calls.at(-1)?.headers?.accept).toBe("text/csv");
+    expect(api.captured.out.join("\n")).toBe(csv.replace(/\r\n$/, ""));
+    expect(api.captured.err).toEqual([]);
+
+    const dir = await mkdtemp(path.join(tmpdir(), "shadow-cli-comparisons-"));
+    const file = path.join(dir, "comparisons.csv");
+    expect(await runWith(api, ["comparisons", "list", "--branch", "br_main", "--out", file])).toBe(
+      0,
+    );
+    expect(lastParams()).toEqual({ branchId: "br_main", format: "csv" });
+    expect(api.captured.out.at(-1)).toBe(`wrote 2 comparisons to ${file}`);
+    expect(await readFile(file, "utf8")).toBe(csv);
+
+    // A capped export says so on stderr.
+    truncated = "true";
+    expect(await runWith(api, ["comparisons", "list", "--csv"])).toBe(0);
+    expect(api.captured.err.at(-1)).toContain("the CSV holds the first 2 comparisons only");
+  });
+
   it("archives bundles before deleting when pruning with --archive", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "shadow-archive-"));
     const bundle = (id: string) => ({

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow comparisons list` takes `--csv` and `-o, --out <file>` to print or save every
+  matching comparison as CSV, and says on stderr when the export was cut at the API's cap.
 - `GET /comparisons` takes `format=csv` and answers the matching comparisons as a spreadsheet,
   one row each with both branches, whether the outcome and the policy decisions changed, the
   first divergence and the cost, token, duration and tool-call deltas.

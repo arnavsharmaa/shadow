@@ -4143,15 +4143,40 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     )
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON")
+    .option("--csv", "export every matching comparison as CSV (newest first, up to 5,000)")
+    .option("-o, --out <file>", "write the CSV to a file instead of stdout")
     .action(
       async (
         traceId: string | undefined,
-        opts: { branch?: string; outcome?: string; limit: number; json?: boolean },
+        opts: {
+          branch?: string;
+          outcome?: string;
+          limit: number;
+          json?: boolean;
+          csv?: boolean;
+          out?: string;
+        },
       ) => {
+        const filters = { traceId, branchId: opts.branch, outcome: opts.outcome };
+        if (opts.csv || opts.out) {
+          const { bytes, headers } = await client().download(
+            "/api/v1/comparisons",
+            { ...filters, format: "csv" },
+            "text/csv",
+          );
+          const text = new TextDecoder().decode(bytes);
+          warnIfCut(headers, text, "comparisons");
+          if (opts.out) {
+            await writeFile(opts.out, text, "utf8");
+            const rows = text.split("\r\n").filter((l) => l.length > 0).length - 1;
+            out(`wrote ${rows} comparison${rows === 1 ? "" : "s"} to ${opts.out}`);
+          } else {
+            out(text.replace(/\r\n$/, ""));
+          }
+          return;
+        }
         const page = await client().get<Page<Comparison>>("/api/v1/comparisons", {
-          traceId,
-          branchId: opts.branch,
-          outcome: opts.outcome,
+          ...filters,
           limit: opts.limit,
         });
         if (opts.json) return json(page);
