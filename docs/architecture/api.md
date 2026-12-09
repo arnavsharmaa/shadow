@@ -935,8 +935,8 @@ its threshold and `alert.resolved` when it recovers, regardless of `SHADOW_WEBHO
 Each transition is also written to the audit log as `alert.fired` or `alert.resolved` by the
 actor `system:alerts`, with the rule's name, metric, threshold, scope, the measured value,
 baseline and trace count, so `GET /api/v1/audit?actor=system:alerts`, `shadow alerts history
-[--rule <name>]` (or the Audit page) is the
-alert history:
+[--rule <nameOrId>] [--from 7d] [--to 1h]` (or the Audit page) is the
+alert history; with `--rule` the CLI asks for that rule's entries (`targetType=alert&targetId=`):
 
 ```json
 {

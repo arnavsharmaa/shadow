@@ -2538,11 +2538,15 @@ describe("shadow cli", () => {
           nextCursor: null,
         },
       }),
+      "GET /api/v1/alerts/rules": () => ({
+        body: { items: [{ id: "alr_2", name: "cost spike" }] },
+      }),
     });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
     expect(await runWith(api, ["alerts", "history", "--limit", "20"])).toBe(0);
-    const params = new URL(api.captured.calls[0]?.url ?? "").searchParams;
-    expect(params.get("actor")).toBe("system:alerts");
-    expect(params.get("limit")).toBe("20");
+    expect(api.captured.calls).toHaveLength(1);
+    expect(lastParams()).toEqual({ actor: "system:alerts", limit: "20" });
     const text = api.captured.out.join("\n");
     expect(text).toMatch(
       /2026-11-06T10:00:00.000Z\s+refund failures\s+resolved\s+failure_rate\s+10\.0%\s+25\.0%\s+-\s+8\s+refund-agent #prod/,
@@ -2552,14 +2556,51 @@ describe("shadow cli", () => {
       /cost spike\s+fired\s+total_cost\s+\$3\.5000\s+\$2\.0000\s+\$1\.5000\s+8\s+all agents/,
     );
 
+    // A rule that exists is asked for by its id, so the limit counts its own transitions.
     api.captured.out.length = 0;
     expect(await runWith(api, ["alerts", "history", "--rule", "cost spike"])).toBe(0);
+    expect(api.captured.calls.at(-2)?.url).toContain("/api/v1/alerts/rules");
+    expect(lastParams()).toEqual({
+      actor: "system:alerts",
+      targetType: "alert",
+      targetId: "alr_2",
+      limit: "50",
+    });
     expect(api.captured.out.join("\n")).not.toContain("refund failures");
     expect(api.captured.out.join("\n")).toContain("cost spike");
 
+    // An id needs no lookup, and --from and --to bound the window.
     api.captured.out.length = 0;
-    expect(await runWith(api, ["alerts", "history", "--rule", "alr_9"])).toBe(0);
+    const calls = api.captured.calls.length;
+    expect(
+      await runWith(api, [
+        "alerts",
+        "history",
+        "--rule",
+        "alr_9",
+        "--from",
+        "2026-11-06T00:00:00Z",
+        "--to",
+        "2026-11-07T00:00:00Z",
+      ]),
+    ).toBe(0);
+    expect(api.captured.calls).toHaveLength(calls + 1);
+    expect(lastParams()).toEqual({
+      actor: "system:alerts",
+      targetType: "alert",
+      targetId: "alr_9",
+      from: "2026-11-06T00:00:00.000Z",
+      to: "2026-11-07T00:00:00.000Z",
+      limit: "50",
+    });
     expect(api.captured.out.join("\n")).toContain("no alert transitions recorded");
+
+    // A deleted rule has no id to ask for: its name is matched in the entries themselves.
+    api.captured.out.length = 0;
+    expect(await runWith(api, ["alerts", "history", "--rule", "refund failures"])).toBe(0);
+    expect(lastParams()).toEqual({ actor: "system:alerts", limit: "50" });
+    expect(api.captured.out.join("\n")).toContain("refund failures");
+    expect(api.captured.out.join("\n")).not.toContain("cost spike");
   });
 
   it("sums up the traces matching a set of filters", async () => {

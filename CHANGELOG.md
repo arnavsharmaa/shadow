@@ -11,6 +11,7 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow alerts history` takes `--from` and `--to` (ISO timestamps or ages such as `7d`).
 - `shadow comparisons list` takes `--csv` and `-o, --out <file>` to print or save every
   matching comparison as CSV, and says on stderr when the export was cut at the API's cap.
 - `GET /comparisons` takes `format=csv` and answers the matching comparisons as a spreadsheet,
@@ -704,6 +705,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- `shadow alerts history --rule` asks the API for that rule's entries instead of filtering the
+  newest entries of all rules, so a quiet rule's transitions are no longer pushed out of
+  `--limit` by a noisy one, and a renamed rule keeps its earlier history.
 - CI runs the unit tests of every package. Its unit-test step ran `pnpm test:coverage`, which
   only the schemas, core and API packages define, so the CLI, SDK, testkit and web unit tests
   never ran on a push or pull request.
