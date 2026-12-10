@@ -449,6 +449,7 @@ describe("API keys", () => {
     expect(json<ErrorEnvelope>(auditLog).error.message).toContain("not scoped to a project");
     expect(await status("/api/v1/keys")).toBe(403);
     expect(await status("/api/v1/alerts/rules")).toBe(403);
+    expect(await status("/api/v1/shares")).toBe(403);
     expect(await status("/api/v1/pricing")).toBe(200);
 
     // Admin keys cannot be pinned.

@@ -1,7 +1,13 @@
-import { createShareBodySchema, idSchema } from "@shadow/schemas";
+import { createShareBodySchema, idSchema, shareListQuerySchema } from "@shadow/schemas";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createShare, listShares, openShare, revokeShare } from "../../services/shares.js";
+import {
+  createShare,
+  listAllShares,
+  listShares,
+  openShare,
+  revokeShare,
+} from "../../services/shares.js";
 import { audit } from "../audit.js";
 
 const traceParams = z.object({ traceId: idSchema });
@@ -31,6 +37,13 @@ export const shareRoutes: FastifyPluginAsyncZod = async (app) => {
     "/traces/:traceId/shares",
     { schema: { tags: ["sharing"], params: traceParams } },
     async (request) => ({ items: await listShares(app.services, request.params.traceId) }),
+  );
+
+  /** Every trace's links at once: the way to see what is open to people without a token. */
+  app.get(
+    "/shares",
+    { schema: { tags: ["sharing"], querystring: shareListQuerySchema } },
+    async (request) => ({ items: await listAllShares(app.services, request.query) }),
   );
 
   app.delete(

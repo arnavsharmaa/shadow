@@ -640,6 +640,17 @@ export const createShareBodySchema = z.object({
 });
 export type CreateShareBody = z.infer<typeof createShareBodySchema>;
 
+/** A link works (`active`) until it passes `expiresAt` (`expired`) or is revoked (`revoked`). */
+export const SHARE_STATES = ["active", "expired", "revoked"] as const;
+export type ShareState = (typeof SHARE_STATES)[number];
+
+/** Share links across traces: all of them, or only those in one state. */
+export const shareListQuerySchema = z.object({
+  state: z.enum(SHARE_STATES).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+});
+export type ShareListQuery = z.infer<typeof shareListQuerySchema>;
+
 export const auditListQuerySchema = cursorPageQuerySchema.extend({
   traceId: idSchema.optional(),
   action: z.string().max(64).optional(),

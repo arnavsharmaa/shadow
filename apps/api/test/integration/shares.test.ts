@@ -1,5 +1,5 @@
 import { VirtualClock } from "@shadow/core";
-import type { AuditEntry, TraceExport, TraceShare } from "@shadow/schemas";
+import type { AuditEntry, Trace, TraceExport, TraceShare } from "@shadow/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTestApp,
@@ -134,5 +134,84 @@ describe("read-only share links", () => {
       headers: auth,
     });
     expect((await t.app.inject({ url: created.path })).statusCode).toBe(404);
+  });
+});
+
+describe("share links across traces", () => {
+  it("lists every trace's links by state, newest first and without tokens", async () => {
+    const traceNamed = async (name: string) =>
+      json<Trace>(
+        await t.app.inject({
+          method: "POST",
+          url: "/api/v1/traces",
+          headers: auth,
+          payload: { project: "p", agent: "a", name },
+        }),
+      ).id;
+    const shareOf = async (traceId: string, payload: Record<string, unknown>) => {
+      const response = await t.app.inject({
+        method: "POST",
+        url: `/api/v1/traces/${traceId}/shares`,
+        headers: auth,
+        payload,
+      });
+      expect(response.statusCode, response.body).toBe(201);
+      return json<Created>(response).share.id;
+    };
+    const [left, right] = [await traceNamed("left"), await traceNamed("right")];
+    const short = await shareOf(left, { expiresInHours: 1, note: "one hour" });
+    clock.advance(1000);
+    const long = await shareOf(right, { expiresInHours: 48 });
+    clock.advance(1000);
+    const revoked = await shareOf(left, { expiresInHours: 48 });
+    const revocation = await t.app.inject({
+      method: "DELETE",
+      url: `/api/v1/traces/${left}/shares/${revoked}`,
+      headers: auth,
+    });
+    expect(revocation.statusCode).toBe(200);
+
+    const get = (query: string) => t.app.inject({ url: `/api/v1/shares?${query}`, headers: auth });
+    const mine = new Set([short, long, revoked]);
+    // Only this test's links, so that the order of the tests in this file does not matter.
+    const ids = async (query: string) =>
+      json<{ items: TraceShare[] }>(await get(query))
+        .items.map((s) => s.id)
+        .filter((id) => mine.has(id));
+
+    expect(await ids("")).toEqual([revoked, long, short]);
+    expect(await ids("state=active")).toEqual([long, short]);
+    expect(await ids("state=revoked")).toEqual([revoked]);
+    expect(await ids("state=expired")).toEqual([]);
+
+    // An hour on, the one-hour link has run out; revoked links stay revoked, not expired.
+    clock.advance(60 * 60 * 1000);
+    expect(await ids("state=active")).toEqual([long]);
+    expect(await ids("state=expired")).toEqual([short]);
+    expect(await ids("state=revoked")).toEqual([revoked]);
+
+    // Each link names its trace, and the listing never carries a token or its hash.
+    const expired = await get("state=expired");
+    expect(json<{ items: TraceShare[] }>(expired).items.find((s) => s.id === short)).toMatchObject({
+      traceId: left,
+      note: "one hour",
+      revokedAt: null,
+      accessCount: 0,
+    });
+    const everything = await get("limit=500");
+    expect(everything.body).not.toContain("shs_");
+    expect(everything.body).not.toContain("tokenHash");
+
+    // limit keeps the newest links.
+    const newest = json<{ items: TraceShare[] }>(await get("limit=1")).items;
+    expect(newest.map((s) => s.id)).toEqual([revoked]);
+
+    expect((await get("state=stale")).statusCode).toBe(400);
+    expect((await get("limit=0")).statusCode).toBe(400);
+    expect((await t.app.inject({ url: "/api/v1/shares" })).statusCode).toBe(401);
+
+    // Links die with their trace.
+    await t.app.inject({ method: "DELETE", url: `/api/v1/traces/${right}`, headers: auth });
+    expect(await ids("")).toEqual([revoked, short]);
   });
 });

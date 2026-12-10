@@ -12,6 +12,7 @@ import {
   exportTracesBodySchema,
   importAnthropicBodySchema,
   pageSchema,
+  shareListQuerySchema,
   tagTracesBodySchema,
   updateAlertRuleBodySchema,
   updateCollectionBodySchema,
@@ -286,6 +287,20 @@ describe("importAnthropicBodySchema", () => {
         messages: [{ role: "user", content: [{ text: "x" }] }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("shareListQuerySchema", () => {
+  it("lists 100 links of any state unless told otherwise", () => {
+    expect(shareListQuerySchema.parse({})).toEqual({ limit: 100 });
+    expect(shareListQuerySchema.parse({ state: "active", limit: "500" })).toEqual({
+      state: "active",
+      limit: 500,
+    });
+    expect(shareListQuerySchema.parse({ state: "revoked" }).state).toBe("revoked");
+    expect(shareListQuerySchema.safeParse({ state: "stale" }).success).toBe(false);
+    expect(shareListQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
+    expect(shareListQuerySchema.safeParse({ limit: 501 }).success).toBe(false);
   });
 });
 

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /shares` lists the share links of every trace, newest first and without tokens, and
+  `state=active|expired|revoked` narrows it: which read-only links are open right now.
 - `shadow alerts history` takes `--from` and `--to` (ISO timestamps or ages such as `7d`).
 - `shadow comparisons list` takes `--csv` and `-o, --out <file>` to print or save every
   matching comparison as CSV, and says on stderr when the export was cut at the API's cap.
