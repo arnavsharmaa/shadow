@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `/metrics` exposes `shadow_share_links_active`, the number of share links that are neither
+  revoked nor expired, so a dashboard or an alert can watch how much is open without a token.
 - `shadow shares` lists the share links of every trace with their trace, state, expiry and
   how often they were opened; `--state active` shows what is open right now.
 - `GET /shares` lists the share links of every trace, newest first and without tokens, and

@@ -117,7 +117,8 @@ Prometheus text exposition (`text/plain; version=0.0.4`). Counters: `shadow_http
 `shadow_otlp_requests_total`, `shadow_otlp_buffer_flushes_total` (`reason`),
 `shadow_s3_exports_total` (`result`) and `shadow_traces_pruned_total`. Gauges sampled at scrape
 time:
-`shadow_traces`, `shadow_branches`, `shadow_events`, `shadow_replayable_agents`, plus
+`shadow_traces`, `shadow_branches`, `shadow_events`, `shadow_replayable_agents`,
+`shadow_share_links_active` (share links that are neither revoked nor expired), plus
 `process_uptime_seconds`, `process_resident_memory_bytes` and `nodejs_heap_used_bytes`. Counters
 reset when the process restarts. When `SHADOW_API_TOKEN` is set the scrape must carry the bearer
 token (`/health` stays open).

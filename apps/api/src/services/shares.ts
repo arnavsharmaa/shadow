@@ -90,6 +90,16 @@ export async function listAllShares(
   return rows.map(toShare);
 }
 
+/** How many links work right now: neither revoked nor past their expiry. */
+export async function countActiveShares(ctx: ServiceContext): Promise<number> {
+  const now = iso(new Date(ctx.clock.now()));
+  const [row] = await ctx.handle.db
+    .select({ count: sql<number>`count(*)` })
+    .from(traceShares)
+    .where(and(isNull(traceShares.revokedAt), gt(traceShares.expiresAt, now)));
+  return Number(row?.count ?? 0);
+}
+
 export async function revokeShare(
   ctx: ServiceContext,
   traceId: string,

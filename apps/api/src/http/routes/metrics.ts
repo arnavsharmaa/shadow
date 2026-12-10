@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { branches, events, traces } from "../../db/schema.js";
+import { countActiveShares } from "../../services/shares.js";
 
 /** Prometheus scrape endpoint; protected by the bearer token when one is configured. */
 export const metricsRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -10,15 +11,21 @@ export const metricsRoutes: FastifyPluginAsyncZod = async (app) => {
       const [row] = await db.select({ count: sql<number>`count(*)` }).from(table);
       return Number(row?.count ?? 0);
     };
-    const [traceCount, branchCount, eventCount] = await Promise.all([
+    const [traceCount, branchCount, eventCount, activeShares] = await Promise.all([
       count(traces),
       count(branches),
       count(events),
+      countActiveShares(app.services),
     ]);
     const body = app.services.metrics.render([
       { name: "shadow_traces", help: "Traces stored.", value: traceCount },
       { name: "shadow_branches", help: "Branches stored.", value: branchCount },
       { name: "shadow_events", help: "Events stored.", value: eventCount },
+      {
+        name: "shadow_share_links_active",
+        help: "Share links that are neither revoked nor expired.",
+        value: activeShares,
+      },
       {
         name: "shadow_replayable_agents",
         help: "Agents with a registered program.",

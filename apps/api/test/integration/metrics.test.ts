@@ -1,8 +1,11 @@
+import { VirtualClock } from "@shadow/core";
+import type { Trace, TraceShare } from "@shadow/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTestApp,
   forkReplayCompare,
   ingestRefundScenario,
+  json,
   type TestApp,
 } from "../helpers.js";
 
@@ -47,6 +50,50 @@ describe("GET /metrics", () => {
     expect(text).toMatch(/shadow_replayable_agents [1-9]\d*/);
     // The scrape itself is not counted.
     expect(text).not.toContain('route="/metrics"');
+  });
+
+  it("counts the share links that are open right now", async () => {
+    const clock = new VirtualClock("2026-10-05T09:00:00.000Z");
+    const app = await createTestApp({ clock });
+    try {
+      const active = async () => {
+        const scrape = await app.app.inject({ method: "GET", url: "/metrics" });
+        return /^shadow_share_links_active (\d+)$/m.exec(scrape.body)?.[1];
+      };
+      expect(await active()).toBe("0");
+      const trace = json<Trace>(
+        await app.app.inject({
+          method: "POST",
+          url: "/api/v1/traces",
+          payload: { project: "p", agent: "a", name: "shared" },
+        }),
+      );
+      const shareFor = async (expiresInHours: number) =>
+        json<{ share: TraceShare }>(
+          await app.app.inject({
+            method: "POST",
+            url: `/api/v1/traces/${trace.id}/shares`,
+            payload: { expiresInHours },
+          }),
+        ).share.id;
+      await shareFor(1);
+      await shareFor(48);
+      const revoked = await shareFor(48);
+      expect(await active()).toBe("3");
+
+      // Revoked and expired links no longer count.
+      await app.app.inject({
+        method: "DELETE",
+        url: `/api/v1/traces/${trace.id}/shares/${revoked}`,
+      });
+      expect(await active()).toBe("2");
+      clock.advance(60 * 60 * 1000);
+      expect(await active()).toBe("1");
+      const scrape = await app.app.inject({ method: "GET", url: "/metrics" });
+      expect(scrape.body).toContain("# TYPE shadow_share_links_active gauge");
+    } finally {
+      await app.close();
+    }
   });
 
   it("requires the bearer token when one is configured", async () => {
