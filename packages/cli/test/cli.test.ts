@@ -1943,6 +1943,49 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["traces", "share", "trc_1", "--expires", "31d"])).toBe(2);
   });
 
+  it("lists share links across traces with their state", async () => {
+    const link = (id: string, traceId: string, rest: Record<string, unknown>) => ({
+      id,
+      traceId,
+      note: null,
+      createdAt: "2026-09-28T09:00:00.000Z",
+      expiresAt: "2099-09-30T09:00:00.000Z",
+      revokedAt: null,
+      accessCount: 0,
+      lastAccessedAt: null,
+      ...rest,
+    });
+    const items = [
+      link("shr_3", "trc_2", { note: "vendor", accessCount: 2 }),
+      link("shr_2", "trc_1", { revokedAt: "2026-09-29T09:00:00.000Z" }),
+      link("shr_1", "trc_1", { expiresAt: "2026-09-29T09:00:00.000Z" }),
+    ];
+    const api = fakeApi({ "GET /api/v1/shares": () => ({ body: { items } }) });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(await runWith(api, ["shares"])).toBe(0);
+    expect(lastParams()).toEqual({ limit: "50" });
+    const text = api.captured.out.join("\n");
+    expect(text).toMatch(/^SHARE\s+TRACE\s+STATE\s+EXPIRES\s+OPENED\s+NOTE/);
+    expect(text).toMatch(/shr_3\s+trc_2\s+active\s+2099-09-30T09:00:00\.000Z\s+2x\s+vendor/);
+    expect(text).toMatch(/shr_2\s+trc_1\s+revoked/);
+    expect(text).toMatch(/shr_1\s+trc_1\s+expired/);
+    expect(text).toContain("3 link(s), 1 active");
+    expect(text).not.toContain("raise --limit");
+    expect(text).toContain("shadow traces unshare <traceId> <shareId>");
+
+    // The state filter travels, and a full page says older links may exist.
+    api.captured.out.length = 0;
+    expect(await runWith(api, ["shares", "--state", "active", "--limit", "3"])).toBe(0);
+    expect(lastParams()).toEqual({ state: "active", limit: "3" });
+    expect(api.captured.out.join("\n")).toContain("(older ones may exist; raise --limit)");
+    expect(await runWith(api, ["shares", "--state", "stale"])).toBe(2);
+
+    const none = fakeApi({ "GET /api/v1/shares": () => ({ body: { items: [] } }) });
+    expect(await runWith(none, ["shares", "--state", "revoked"])).toBe(0);
+    expect(none.captured.out.join("\n")).toBe("no share links");
+  });
+
   it("sends the actor header and shows the audit log", async () => {
     const entry = {
       id: "aud_1",

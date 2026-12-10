@@ -1112,7 +1112,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           ["SHARE", "STATE", "EXPIRES", "OPENED", "NOTE"],
           page.items.map((s) => [
             s.id,
-            s.revokedAt ? "revoked" : Date.parse(s.expiresAt) <= Date.now() ? "expired" : "active",
+            shareState(s),
             s.expiresAt,
             `${s.accessCount}x${s.lastAccessedAt ? ` (last ${s.lastAccessedAt})` : ""}`,
             s.note ?? "",
@@ -3385,6 +3385,39 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
   );
 
   program
+    .command("shares")
+    .description("list share links across traces, newest first (tokens are never shown again)")
+    .option("--state <state>", "only links that are active, expired or revoked", shareStateName)
+    .option("--limit <n>", "maximum rows", positiveInt, 50)
+    .option("--json", "print JSON instead of a table")
+    .action(async (opts: { state?: string; limit: number; json?: boolean }) => {
+      const page = await client().get<{ items: TraceShare[] }>("/api/v1/shares", {
+        state: opts.state,
+        limit: opts.limit,
+      });
+      if (opts.json) return json(page);
+      if (page.items.length === 0) return out("no share links");
+      out(
+        table(
+          ["SHARE", "TRACE", "STATE", "EXPIRES", "OPENED", "NOTE"],
+          page.items.map((s) => [
+            s.id,
+            s.traceId,
+            shareState(s),
+            s.expiresAt,
+            `${s.accessCount}x${s.lastAccessedAt ? ` (last ${s.lastAccessedAt})` : ""}`,
+            s.note ?? "",
+          ]),
+        ),
+      );
+      const active = page.items.filter((s) => shareState(s) === "active").length;
+      out(
+        `${page.items.length} link(s), ${active} active${page.items.length >= opts.limit ? " (older ones may exist; raise --limit)" : ""}`,
+      );
+      if (active > 0) out("revoke one with: shadow traces unshare <traceId> <shareId>");
+    });
+
+  program
     .command("audit")
     .description("show the audit log: who forked, replayed, deleted, pruned or imported what")
     .option("--trace <traceId>", "only entries about this trace")
@@ -4547,6 +4580,19 @@ const GROUP_DIMENSIONS = ["agent", "project", "status", "outcome", "tag", "day"]
 function groupDimension(value: string): string {
   if (!GROUP_DIMENSIONS.includes(value))
     throw new InvalidArgumentError(`expected one of ${GROUP_DIMENSIONS.join(", ")}`);
+  return value;
+}
+
+/** Whether a share link still works, ran out or was revoked. */
+function shareState(share: TraceShare, now: number = Date.now()): string {
+  if (share.revokedAt) return "revoked";
+  return Date.parse(share.expiresAt) <= now ? "expired" : "active";
+}
+
+/** Commander parser for `--state`: one of a share link's three states. */
+function shareStateName(value: string): string {
+  if (value !== "active" && value !== "expired" && value !== "revoked")
+    throw new InvalidArgumentError("expected 'active', 'expired' or 'revoked'");
   return value;
 }
 

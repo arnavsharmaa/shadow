@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow shares` lists the share links of every trace with their trace, state, expiry and
+  how often they were opened; `--state active` shows what is open right now.
 - `GET /shares` lists the share links of every trace, newest first and without tokens, and
   `state=active|expired|revoked` narrows it: which read-only links are open right now.
 - `shadow alerts history` takes `--from` and `--to` (ISO timestamps or ages such as `7d`).

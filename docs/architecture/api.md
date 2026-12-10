@@ -989,7 +989,7 @@ expiresAt, revokedAt, accessCount, lastAccessedAt }`.
 tokens: the way to see what is open to people who hold no API token. `state=active` keeps the
 links that still work, `expired` the ones past `expiresAt` and `revoked` the ones that were
 revoked. Keys pinned to a project are refused (`403`); they list the links of their own traces
-with the route above.
+with the route above. CLI: `shadow shares [--state active|expired|revoked] [--limit <n>]`.
 
 ### `DELETE /api/v1/traces/:traceId/shares/:shareId`
 
