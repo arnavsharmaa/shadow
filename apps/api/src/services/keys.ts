@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { ApiKey, ApiKeyScope, CreateApiKeyBody } from "@shadow/schemas";
-import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import type { ApiKey, ApiKeyListQuery, ApiKeyScope, CreateApiKeyBody } from "@shadow/schemas";
+import { and, asc, eq, gt, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { apiKeys } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
@@ -33,10 +33,29 @@ function toApiKey(row: KeyRow): ApiKey {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export async function listApiKeys(ctx: ServiceContext): Promise<ApiKey[]> {
+/** Keys by name, optionally only those in one state, with one scope or pinned to one project. */
+export async function listApiKeys(
+  ctx: ServiceContext,
+  query: ApiKeyListQuery = {},
+): Promise<ApiKey[]> {
+  const now = iso(new Date(ctx.clock.now()));
+  const filters: SQL[] = [];
+  if (query.state === "revoked") filters.push(isNotNull(apiKeys.revokedAt));
+  if (query.state === "active") {
+    filters.push(
+      isNull(apiKeys.revokedAt),
+      or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, now)) as SQL,
+    );
+  }
+  if (query.state === "expired") {
+    filters.push(isNull(apiKeys.revokedAt), lte(apiKeys.expiresAt, now));
+  }
+  if (query.scope) filters.push(eq(apiKeys.scope, query.scope));
+  if (query.project) filters.push(eq(apiKeys.project, query.project));
   const rows = await ctx.handle.db
     .select()
     .from(apiKeys)
+    .where(filters.length > 0 ? and(...filters) : undefined)
     .orderBy(asc(apiKeys.name))
     .limit(MAX_API_KEYS);
   return rows.map(toApiKey);

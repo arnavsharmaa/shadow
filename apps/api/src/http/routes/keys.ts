@@ -1,4 +1,4 @@
-import { createApiKeyBodySchema } from "@shadow/schemas";
+import { apiKeyListQuerySchema, createApiKeyBodySchema } from "@shadow/schemas";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { createApiKey, listApiKeys, revokeApiKey, rotateApiKey } from "../../services/keys.js";
@@ -8,9 +8,11 @@ const params = z.object({ key: z.string().min(1).max(64) });
 
 /** API keys. Managing them needs the API token or an admin key (enforced by the auth hook). */
 export const keyRoutes: FastifyPluginAsyncZod = async (app) => {
-  app.get("/keys", { schema: { tags: ["keys"] } }, async () => ({
-    items: await listApiKeys(app.services),
-  }));
+  app.get(
+    "/keys",
+    { schema: { tags: ["keys"], querystring: apiKeyListQuerySchema } },
+    async (request) => ({ items: await listApiKeys(app.services, request.query) }),
+  );
 
   app.post(
     "/keys",

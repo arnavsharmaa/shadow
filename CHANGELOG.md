@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /keys` takes `state=active|expired|revoked`, `scope` and `project` to list only the keys
+  that still work, the ones of one scope, or the ones pinned to one project.
 - `/metrics` exposes `shadow_share_links_active`, the number of share links that are neither
   revoked nor expired, so a dashboard or an alert can watch how much is open without a token.
 - `shadow shares` lists the share links of every trace with their trace, state, expiry and

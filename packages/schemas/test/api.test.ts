@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  apiKeyListQuerySchema,
   auditListQuerySchema,
   batchCounterfactualBodySchema,
   collectionTracesBodySchema,
@@ -287,6 +288,18 @@ describe("importAnthropicBodySchema", () => {
         messages: [{ role: "user", content: [{ text: "x" }] }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("apiKeyListQuerySchema", () => {
+  it("lists every key unless a state, scope or project narrows it", () => {
+    expect(apiKeyListQuerySchema.parse({})).toEqual({});
+    expect(
+      apiKeyListQuerySchema.parse({ state: "active", scope: "ingest", project: "support-agent" }),
+    ).toEqual({ state: "active", scope: "ingest", project: "support-agent" });
+    expect(apiKeyListQuerySchema.safeParse({ state: "stale" }).success).toBe(false);
+    expect(apiKeyListQuerySchema.safeParse({ scope: "root" }).success).toBe(false);
+    expect(apiKeyListQuerySchema.safeParse({ project: "" }).success).toBe(false);
   });
 });
 

@@ -626,6 +626,17 @@ export const createApiKeyBodySchema = z.object({
 });
 export type CreateApiKeyBody = z.infer<typeof createApiKeyBodySchema>;
 
+/** A key works (`active`) until it passes `expiresAt` (`expired`) or is revoked (`revoked`). */
+export const API_KEY_STATES = ["active", "expired", "revoked"] as const;
+
+/** Which keys to list: all, or those in one state, with one scope or pinned to one project. */
+export const apiKeyListQuerySchema = z.object({
+  state: z.enum(API_KEY_STATES).optional(),
+  scope: apiKeyScopeSchema.optional(),
+  project: z.string().min(1).max(64).optional(),
+});
+export type ApiKeyListQuery = z.infer<typeof apiKeyListQuerySchema>;
+
 export const MAX_SHARE_HOURS = 24 * 30;
 
 export const createShareBodySchema = z.object({
