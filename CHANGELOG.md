@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow traces unshare <traceId> --all` revokes every share link of the trace that still
+  works and prints the links it revoked.
 - `DELETE /traces/:traceId/shares` revokes every share link of a trace that still works in
   one call and answers the links it revoked, with a single audit entry.
 - `shadow keys list` takes `--state`, `--scope`, `--project` and `--unused <age>` (such as

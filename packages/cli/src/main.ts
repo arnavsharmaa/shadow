@@ -1123,13 +1123,27 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
 
   traces
     .command("unshare")
-    .description("revoke a share link")
+    .description("revoke a share link, or with --all every link of the trace that still works")
     .argument("<traceId>", "trace id")
-    .argument("<shareId>", "share id from `shadow traces shares`")
-    .action(async (traceId: string, shareId: string) => {
-      await client().delete(
-        `/api/v1/traces/${encodeURIComponent(traceId)}/shares/${encodeURIComponent(shareId)}`,
-      );
+    .argument("[shareId]", "share id from `shadow traces shares`")
+    .option("--all", "revoke every link of the trace that still works")
+    .action(async (traceId: string, shareId: string | undefined, opts: { all?: boolean }) => {
+      if ((shareId === undefined) !== (opts.all === true)) {
+        throw new CliError(
+          "give a share id, or --all to revoke every link of the trace",
+          EXIT.usage,
+        );
+      }
+      const links = `/api/v1/traces/${encodeURIComponent(traceId)}/shares`;
+      if (shareId === undefined) {
+        const { items } = await client().delete<{ items: TraceShare[] }>(links);
+        if (items.length === 0) return out(`no working share links on ${traceId}`);
+        out(
+          `revoked ${items.length} share link${items.length === 1 ? "" : "s"} of ${traceId}: ${items.map((s) => s.id).join(", ")}`,
+        );
+        return;
+      }
+      await client().delete(`${links}/${encodeURIComponent(shareId)}`);
       out(`revoked ${shareId}`);
     });
 
@@ -3435,7 +3449,9 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       out(
         `${page.items.length} link(s), ${active} active${page.items.length >= opts.limit ? " (older ones may exist; raise --limit)" : ""}`,
       );
-      if (active > 0) out("revoke one with: shadow traces unshare <traceId> <shareId>");
+      if (active > 0) {
+        out("revoke one with: shadow traces unshare <traceId> <shareId> (or --all for a trace)");
+      }
     });
 
   program

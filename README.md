@@ -255,6 +255,7 @@ shadow audit --trace trc_demo_refund_violation
 shadow audit --target-type collection --from 7d     # what happened to collections this week
 shadow traces share trc_demo_refund_violation --expires 2d --note "for the payments team"
 shadow shares --state active                        # every link that is open right now
+shadow traces unshare trc_demo_refund_violation --all   # close a trace to everyone with a link
 shadow traces import http://localhost:4000/api/v1/shared/shs_…
 shadow compare <baseBranchId> <targetBranchId>
 shadow comparisons list trc_demo_refund_violation

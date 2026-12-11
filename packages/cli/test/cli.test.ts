@@ -1943,6 +1943,47 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["traces", "share", "trc_1", "--expires", "31d"])).toBe(2);
   });
 
+  it("revokes every working share link of a trace with --all", async () => {
+    const revoked = (id: string) => ({
+      id,
+      traceId: "trc_1",
+      note: null,
+      createdAt: "2026-09-28T09:00:00.000Z",
+      expiresAt: "2099-09-30T09:00:00.000Z",
+      revokedAt: "2026-09-29T09:00:00.000Z",
+      accessCount: 0,
+      lastAccessedAt: null,
+    });
+    let items = [revoked("shr_2"), revoked("shr_1")];
+    const api = fakeApi({
+      "DELETE /api/v1/traces/trc_1/shares": () => ({ body: { items } }),
+      "DELETE /api/v1/traces/trc_1/shares/shr_1": () => ({ status: 204, body: null }),
+    });
+    expect(await runWith(api, ["traces", "unshare", "trc_1", "--all"])).toBe(0);
+    expect(api.captured.calls.at(-1)).toMatchObject({
+      method: "DELETE",
+      url: "http://shadow.test/api/v1/traces/trc_1/shares",
+    });
+    expect(api.captured.out.at(-1)).toBe("revoked 2 share links of trc_1: shr_2, shr_1");
+    items = [revoked("shr_3")];
+    expect(await runWith(api, ["traces", "unshare", "trc_1", "--all"])).toBe(0);
+    expect(api.captured.out.at(-1)).toBe("revoked 1 share link of trc_1: shr_3");
+    items = [];
+    expect(await runWith(api, ["traces", "unshare", "trc_1", "--all"])).toBe(0);
+    expect(api.captured.out.at(-1)).toBe("no working share links on trc_1");
+
+    // One link is still revoked by id; neither or both is a usage error and calls nothing.
+    expect(await runWith(api, ["traces", "unshare", "trc_1", "shr_1"])).toBe(0);
+    expect(api.captured.calls.at(-1)?.url).toBe(
+      "http://shadow.test/api/v1/traces/trc_1/shares/shr_1",
+    );
+    const calls = api.captured.calls.length;
+    expect(await runWith(api, ["traces", "unshare", "trc_1"])).toBe(2);
+    expect(await runWith(api, ["traces", "unshare", "trc_1", "shr_1", "--all"])).toBe(2);
+    expect(api.captured.calls).toHaveLength(calls);
+    expect(api.captured.err.at(-1)).toContain("give a share id, or --all");
+  });
+
   it("narrows the key list to a state, a scope, a project and idle keys", async () => {
     const key = {
       id: "key_1",
@@ -2036,7 +2077,7 @@ describe("shadow cli", () => {
     expect(text).toMatch(/shr_1\s+trc_1\s+expired/);
     expect(text).toContain("3 link(s), 1 active");
     expect(text).not.toContain("raise --limit");
-    expect(text).toContain("shadow traces unshare <traceId> <shareId>");
+    expect(text).toContain("shadow traces unshare <traceId> <shareId> (or --all for a trace)");
 
     // The state filter travels, and a full page says older links may exist.
     api.captured.out.length = 0;
