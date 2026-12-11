@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow keys list` takes `--state`, `--scope`, `--project` and `--unused <age>` (such as
+  `30d` or `4w`), so `shadow keys list --state active --unused 30d` shows the working keys
+  that nobody has used for a month.
 - `GET /keys` takes `unusedDays` to list the keys that have not been used for that many days
   (a key that was never used counts from its creation): with `state=active`, the credentials
   that still work but that nobody uses.

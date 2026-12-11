@@ -1729,33 +1729,54 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
   keys
     .command("list")
     .description("list API keys (secrets are never shown again)")
+    .option("--state <state>", "only keys that are active, expired or revoked", lifecycleState)
+    .option("--scope <scope>", "only keys with this scope: ingest, read or admin", keyScope)
+    .option("--project <slug>", "only keys pinned to this project")
+    .option("--unused <age>", "only keys not used for this long, e.g. 30d or 4w", idleDays)
     .option("--json", "print JSON instead of a table")
-    .action(async (opts: { json?: boolean }) => {
-      const page = await client().get<{ items: ApiKey[] }>("/api/v1/keys");
-      if (opts.json) return json(page);
-      if (page.items.length === 0) return out("no API keys");
-      out(
-        table(
-          ["KEY", "NAME", "SCOPE", "PROJECT", "PREFIX", "STATE", "LAST USED", "CREATED"],
-          page.items.map((k) => [
-            k.id,
-            k.name,
-            k.scope,
-            k.project ?? "any",
-            `${k.prefix}…`,
-            keyState(k),
-            k.lastUsedAt ?? "never",
-            k.createdAt,
-          ]),
-        ),
-      );
-      const soon = page.items.filter(expiringSoon);
-      if (soon.length > 0) {
+    .action(
+      async (opts: {
+        state?: string;
+        scope?: string;
+        project?: string;
+        unused?: number;
+        json?: boolean;
+      }) => {
+        const filters = {
+          state: opts.state,
+          scope: opts.scope,
+          project: opts.project,
+          unusedDays: opts.unused,
+        };
+        const page = await client().get<{ items: ApiKey[] }>("/api/v1/keys", filters);
+        if (opts.json) return json(page);
+        if (page.items.length === 0) {
+          const filtered = Object.values(filters).some((value) => value !== undefined);
+          return out(filtered ? "no API keys match" : "no API keys");
+        }
         out(
-          `${soon.length} key(s) expire within ${KEY_EXPIRY_WARNING_DAYS} days: ${soon.map((k) => k.name).join(", ")}. Rotate them with: shadow keys rotate <name>`,
+          table(
+            ["KEY", "NAME", "SCOPE", "PROJECT", "PREFIX", "STATE", "LAST USED", "CREATED"],
+            page.items.map((k) => [
+              k.id,
+              k.name,
+              k.scope,
+              k.project ?? "any",
+              `${k.prefix}…`,
+              keyState(k),
+              k.lastUsedAt ?? "never",
+              k.createdAt,
+            ]),
+          ),
         );
-      }
-    });
+        const soon = page.items.filter(expiringSoon);
+        if (soon.length > 0) {
+          out(
+            `${soon.length} key(s) expire within ${KEY_EXPIRY_WARNING_DAYS} days: ${soon.map((k) => k.name).join(", ")}. Rotate them with: shadow keys rotate <name>`,
+          );
+        }
+      },
+    );
 
   keys
     .command("create")
@@ -3387,7 +3408,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
   program
     .command("shares")
     .description("list share links across traces, newest first (tokens are never shown again)")
-    .option("--state <state>", "only links that are active, expired or revoked", shareStateName)
+    .option("--state <state>", "only links that are active, expired or revoked", lifecycleState)
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON instead of a table")
     .action(async (opts: { state?: string; limit: number; json?: boolean }) => {
@@ -4589,11 +4610,27 @@ function shareState(share: TraceShare, now: number = Date.now()): string {
   return Date.parse(share.expiresAt) <= now ? "expired" : "active";
 }
 
-/** Commander parser for `--state`: one of a share link's three states. */
-function shareStateName(value: string): string {
+/** Commander parser for `--state`: one of the three states of a share link or an API key. */
+function lifecycleState(value: string): string {
   if (value !== "active" && value !== "expired" && value !== "revoked")
     throw new InvalidArgumentError("expected 'active', 'expired' or 'revoked'");
   return value;
+}
+
+/** Commander parser for `--scope` when listing keys. */
+function keyScope(value: string): string {
+  if (value !== "ingest" && value !== "read" && value !== "admin")
+    throw new InvalidArgumentError("expected 'ingest', 'read' or 'admin'");
+  return value;
+}
+
+/** Commander parser for `--unused`: whole days, as `30d`, `4w` or a bare number of days. */
+function idleDays(value: string): number {
+  const match = /^(\d+)\s*(d|w)?$/i.exec(value.trim());
+  const days = match ? Number(match[1]) * (match[2]?.toLowerCase() === "w" ? 7 : 1) : Number.NaN;
+  if (!Number.isInteger(days) || days < 1 || days > 365)
+    throw new InvalidArgumentError("expected an age between 1d and 365d, such as 30d or 4w");
+  return days;
 }
 
 /** Commander parser for `--outcome`: whether a comparison's two branches ended alike. */

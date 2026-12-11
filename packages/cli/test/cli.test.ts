@@ -1943,6 +1943,70 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["traces", "share", "trc_1", "--expires", "31d"])).toBe(2);
   });
 
+  it("narrows the key list to a state, a scope, a project and idle keys", async () => {
+    const key = {
+      id: "key_1",
+      name: "ci-ingest",
+      scope: "ingest",
+      project: "support-agent",
+      prefix: "shk_abcdefgh",
+      createdAt: "2026-09-01T09:00:00.000Z",
+      lastUsedAt: null,
+      revokedAt: null,
+      expiresAt: null,
+    };
+    const api = fakeApi({ "GET /api/v1/keys": () => ({ body: { items: [key] } }) });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(await runWith(api, ["keys", "list"])).toBe(0);
+    expect(lastParams()).toEqual({});
+    expect(
+      await runWith(api, [
+        "keys",
+        "list",
+        "--state",
+        "active",
+        "--scope",
+        "ingest",
+        "--project",
+        "support-agent",
+        "--unused",
+        "30d",
+      ]),
+    ).toBe(0);
+    expect(lastParams()).toEqual({
+      state: "active",
+      scope: "ingest",
+      project: "support-agent",
+      unusedDays: "30",
+    });
+    expect(api.captured.out.join("\n")).toMatch(
+      /key_1\s+ci-ingest\s+ingest\s+support-agent\s+shk_abcdefgh…\s+active\s+never/,
+    );
+    // Weeks and bare numbers are days too.
+    expect(await runWith(api, ["keys", "list", "--unused", "4w"])).toBe(0);
+    expect(lastParams()).toEqual({ unusedDays: "28" });
+    expect(await runWith(api, ["keys", "list", "--unused", "90"])).toBe(0);
+    expect(lastParams()).toEqual({ unusedDays: "90" });
+
+    for (const bad of [
+      ["--unused", "0"],
+      ["--unused", "2y"],
+      ["--unused", "366d"],
+      ["--state", "stale"],
+      ["--scope", "root"],
+    ]) {
+      expect(await runWith(api, ["keys", "list", ...bad])).toBe(2);
+    }
+
+    // An empty answer says whether filters were in play.
+    const none = fakeApi({ "GET /api/v1/keys": () => ({ body: { items: [] } }) });
+    expect(await runWith(none, ["keys", "list", "--state", "revoked"])).toBe(0);
+    expect(none.captured.out.at(-1)).toBe("no API keys match");
+    expect(await runWith(none, ["keys", "list"])).toBe(0);
+    expect(none.captured.out.at(-1)).toBe("no API keys");
+  });
+
   it("lists share links across traces with their state", async () => {
     const link = (id: string, traceId: string, rest: Record<string, unknown>) => ({
       id,
