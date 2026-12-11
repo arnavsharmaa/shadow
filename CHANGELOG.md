@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /keys` takes `unusedDays` to list the keys that have not been used for that many days
+  (a key that was never used counts from its creation): with `state=active`, the credentials
+  that still work but that nobody uses.
 - `GET /keys` takes `state=active|expired|revoked`, `scope` and `project` to list only the keys
   that still work, the ones of one scope, or the ones pinned to one project.
 - `/metrics` exposes `shadow_share_links_active`, the number of share links that are neither

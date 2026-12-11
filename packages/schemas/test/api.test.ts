@@ -301,6 +301,14 @@ describe("apiKeyListQuerySchema", () => {
     expect(apiKeyListQuerySchema.safeParse({ scope: "root" }).success).toBe(false);
     expect(apiKeyListQuerySchema.safeParse({ project: "" }).success).toBe(false);
   });
+
+  it("takes a number of idle days between 1 and 365", () => {
+    expect(apiKeyListQuerySchema.parse({ unusedDays: "30" })).toEqual({ unusedDays: 30 });
+    expect(apiKeyListQuerySchema.parse({ unusedDays: 365 }).unusedDays).toBe(365);
+    for (const unusedDays of [0, 366, 1.5, "soon"]) {
+      expect(apiKeyListQuerySchema.safeParse({ unusedDays }).success).toBe(false);
+    }
+  });
 });
 
 describe("shareListQuerySchema", () => {

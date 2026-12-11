@@ -52,6 +52,13 @@ export async function listApiKeys(
   }
   if (query.scope) filters.push(eq(apiKeys.scope, query.scope));
   if (query.project) filters.push(eq(apiKeys.project, query.project));
+  if (query.unusedDays !== undefined) {
+    // A key that was never used counts from its creation, so a new key is not idle yet.
+    const cutoff = iso(new Date(ctx.clock.now() - query.unusedDays * DAY_MS));
+    filters.push(
+      sql`coalesce(${apiKeys.lastUsedAt}, ${apiKeys.createdAt}) < ${cutoff}::timestamptz`,
+    );
+  }
   const rows = await ctx.handle.db
     .select()
     .from(apiKeys)

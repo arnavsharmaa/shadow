@@ -634,6 +634,8 @@ export const apiKeyListQuerySchema = z.object({
   state: z.enum(API_KEY_STATES).optional(),
   scope: apiKeyScopeSchema.optional(),
   project: z.string().min(1).max(64).optional(),
+  /** Only keys not used in the last N days; a key that was never used counts from its creation. */
+  unusedDays: z.coerce.number().int().min(1).max(365).optional(),
 });
 export type ApiKeyListQuery = z.infer<typeof apiKeyListQuerySchema>;
 

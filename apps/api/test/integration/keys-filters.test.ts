@@ -80,4 +80,37 @@ describe("API key list filters", () => {
     // A revoked key is revoked, not expired, whatever its expiry.
     expect(await names("state=revoked")).toEqual(["old-ingest"]);
   });
+
+  it("finds the keys that have not been used for a number of days", async () => {
+    clock.advance(10 * DAY);
+    // The admin key is used now; its stamp is written off the request path.
+    const used = await t.app.inject({
+      url: "/api/v1/keys",
+      headers: { authorization: `Bearer ${secrets.get("ops") ?? ""}` },
+    });
+    expect(used.statusCode).toBe(200);
+    await expect
+      .poll(async () => {
+        const listed = json<{ items: ApiKey[] }>(await get("")).items;
+        return listed.find((key) => key.name === "ops")?.lastUsedAt ?? null;
+      })
+      .not.toBeNull();
+
+    // Ten days in: everything but the key that was just used has been idle for a week.
+    expect(await names("unusedDays=7")).toEqual(["ci-ingest", "dashboards", "old-ingest"]);
+    expect(await names("unusedDays=7&state=active")).toEqual(["ci-ingest"]);
+    expect(await names("unusedDays=30")).toEqual([]);
+
+    // A key that was never used counts from its creation: a new one is not idle yet.
+    await createKey({ name: "fresh", scope: "read" });
+    expect(await names("unusedDays=7")).not.toContain("fresh");
+    clock.advance(7 * DAY + 1);
+    expect(await names("unusedDays=7&scope=read&state=active")).toEqual(["fresh"]);
+    // By then the admin key has been idle for a week as well.
+    expect(await names("unusedDays=7")).toContain("ops");
+
+    expect((await get("unusedDays=0")).statusCode).toBe(400);
+    expect((await get("unusedDays=366")).statusCode).toBe(400);
+    expect((await get("unusedDays=soon")).statusCode).toBe(400);
+  });
 });
