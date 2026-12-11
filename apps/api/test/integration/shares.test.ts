@@ -215,3 +215,92 @@ describe("share links across traces", () => {
     expect(await ids("")).toEqual([revoked, short]);
   });
 });
+
+describe("revoking every link of a trace", () => {
+  it("revokes the links that still work and leaves the rest as they were", async () => {
+    const traceNamed = async (name: string) =>
+      json<Trace>(
+        await t.app.inject({
+          method: "POST",
+          url: "/api/v1/traces",
+          headers: auth,
+          payload: { project: "p", agent: "a", name },
+        }),
+      ).id;
+    const shareOf = async (traceId: string, expiresInHours: number) => {
+      const response = await t.app.inject({
+        method: "POST",
+        url: `/api/v1/traces/${traceId}/shares`,
+        headers: auth,
+        payload: { expiresInHours },
+      });
+      expect(response.statusCode, response.body).toBe(201);
+      return json<Created>(response);
+    };
+    const opens = async (created: Created) =>
+      (await t.app.inject({ url: created.path })).statusCode === 200;
+    const revokeAll = (traceId: string, headers: Record<string, string> = auth) =>
+      t.app.inject({
+        method: "DELETE",
+        url: `/api/v1/traces/${traceId}/shares`,
+        headers: { ...headers, "x-shadow-actor": "arnav" },
+      });
+    const [leaked, other] = [await traceNamed("leaked"), await traceNamed("other")];
+    const short = await shareOf(leaked, 1);
+    clock.advance(1000);
+    const first = await shareOf(leaked, 48);
+    clock.advance(1000);
+    const second = await shareOf(leaked, 48);
+    clock.advance(1000);
+    const single = await shareOf(leaked, 48);
+    const elsewhere = await shareOf(other, 48);
+    await t.app.inject({
+      method: "DELETE",
+      url: `/api/v1/traces/${leaked}/shares/${single.share.id}`,
+      headers: auth,
+    });
+    // An hour on, the short link has run out by itself.
+    clock.advance(60 * 60 * 1000);
+    const revokedAt = new Date(clock.now()).toISOString();
+
+    expect((await revokeAll(leaked, {})).statusCode).toBe(401);
+    const response = await revokeAll(leaked);
+    expect(response.statusCode, response.body).toBe(200);
+    const { items } = json<{ items: TraceShare[] }>(response);
+    // Only the two links that still worked, newest first, each stamped now.
+    expect(items.map((s) => s.id)).toEqual([second.share.id, first.share.id]);
+    expect(items.every((s) => s.revokedAt === revokedAt)).toBe(true);
+    expect(await opens(first)).toBe(false);
+    expect(await opens(second)).toBe(false);
+    expect(await opens(elsewhere)).toBe(true);
+
+    const listed = json<{ items: TraceShare[] }>(
+      await t.app.inject({ url: `/api/v1/traces/${leaked}/shares`, headers: auth }),
+    ).items;
+    const state = (id: string) => listed.find((s) => s.id === id);
+    // The expired link stays expired and the earlier revocation keeps its own time.
+    expect(state(short.share.id)?.revokedAt).toBeNull();
+    expect(state(single.share.id)?.revokedAt).not.toBe(revokedAt);
+    expect(state(single.share.id)?.revokedAt).not.toBeNull();
+
+    // One audit entry for the whole call; a second call finds nothing and records nothing.
+    const again = await revokeAll(leaked);
+    expect(json<{ items: TraceShare[] }>(again).items).toEqual([]);
+    const log = json<{ items: AuditEntry[] }>(
+      await t.app.inject({
+        url: `/api/v1/audit?traceId=${leaked}&action=share.revoked`,
+        headers: auth,
+      }),
+    ).items;
+    expect(log).toHaveLength(2);
+    expect(log[0]).toMatchObject({
+      actor: "arnav",
+      targetType: "trace",
+      targetId: leaked,
+      details: { count: 2, shareIds: [second.share.id, first.share.id] },
+    });
+    expect(log[1]?.details).toMatchObject({ shareId: single.share.id });
+
+    expect((await revokeAll("trc_missing")).statusCode).toBe(404);
+  });
+});

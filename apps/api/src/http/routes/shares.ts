@@ -6,6 +6,7 @@ import {
   listAllShares,
   listShares,
   openShare,
+  revokeAllShares,
   revokeShare,
 } from "../../services/shares.js";
 import { audit } from "../audit.js";
@@ -44,6 +45,26 @@ export const shareRoutes: FastifyPluginAsyncZod = async (app) => {
     "/shares",
     { schema: { tags: ["sharing"], querystring: shareListQuerySchema } },
     async (request) => ({ items: await listAllShares(app.services, request.query) }),
+  );
+
+  /** Close a trace to everyone who holds a link: revokes each link that still works. */
+  app.delete(
+    "/traces/:traceId/shares",
+    { schema: { tags: ["sharing"], params: traceParams } },
+    async (request) => {
+      const { traceId } = request.params;
+      const items = await revokeAllShares(app.services, traceId);
+      if (items.length > 0) {
+        await audit(app, request, {
+          action: "share.revoked",
+          targetType: "trace",
+          targetId: traceId,
+          traceId,
+          details: { count: items.length, shareIds: items.map((share) => share.id) },
+        });
+      }
+      return { items };
+    },
   );
 
   app.delete(

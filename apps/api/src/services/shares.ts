@@ -90,6 +90,29 @@ export async function listAllShares(
   return rows.map(toShare);
 }
 
+/**
+ * Revoke every link of a trace that still works, newest first in the answer. Links that already
+ * ran out or were revoked keep their own state.
+ */
+export async function revokeAllShares(ctx: ServiceContext, traceId: string): Promise<TraceShare[]> {
+  await getTraceRow(ctx, traceId);
+  const now = iso(new Date(ctx.clock.now()));
+  const rows = await ctx.handle.db
+    .update(traceShares)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(traceShares.traceId, traceId),
+        isNull(traceShares.revokedAt),
+        gt(traceShares.expiresAt, now),
+      ),
+    )
+    .returning();
+  return rows
+    .map(toShare)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+}
+
 /** How many links work right now: neither revoked nor past their expiry. */
 export async function countActiveShares(ctx: ServiceContext): Promise<number> {
   const now = iso(new Date(ctx.clock.now()));

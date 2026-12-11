@@ -997,6 +997,13 @@ with the route above. CLI: `shadow shares [--state active|expired|revoked] [--li
 Revokes the link immediately and returns the `TraceShare`; `404` when it is unknown or already
 revoked. Deleting the trace removes its links.
 
+### `DELETE /api/v1/traces/:traceId/shares`
+
+Revokes every link of the trace that still works and returns `{ items: [TraceShare] }`, the
+links it revoked, newest first: the way to close a trace to everyone who holds a link. Links
+that already ran out or were revoked are left as they are, so an empty `items` means nothing
+was open. Audited once as `share.revoked` with `count` and `shareIds`.
+
 ### `GET /api/v1/shared/:token`
 
 The only API route that never asks for `SHADOW_API_TOKEN`: the token in the path is the
