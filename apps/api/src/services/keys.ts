@@ -80,6 +80,30 @@ export async function listApiKeys(
   return rows.map(toApiKey);
 }
 
+/** How far ahead `/metrics` looks for keys that are about to run out. */
+export const KEY_EXPIRY_WARNING_DAYS = 7;
+
+/**
+ * How many keys work right now, and how many of those run out within
+ * `KEY_EXPIRY_WARNING_DAYS`.
+ */
+export async function countApiKeys(
+  ctx: ServiceContext,
+): Promise<{ active: number; expiringSoon: number }> {
+  const now = iso(new Date(ctx.clock.now()));
+  const horizon = iso(new Date(ctx.clock.now() + KEY_EXPIRY_WARNING_DAYS * DAY_MS));
+  const [row] = await ctx.handle.db
+    .select({
+      active: sql<number>`count(*)`,
+      expiringSoon: sql<number>`count(*) filter (where ${apiKeys.expiresAt} <= ${horizon}::timestamptz)`,
+    })
+    .from(apiKeys)
+    .where(
+      and(isNull(apiKeys.revokedAt), or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, now))),
+    );
+  return { active: Number(row?.active ?? 0), expiringSoon: Number(row?.expiringSoon ?? 0) };
+}
+
 /** Create a key. The secret is returned once and never stored. */
 export async function createApiKey(
   ctx: ServiceContext,

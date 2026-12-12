@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `/metrics` exposes `shadow_api_keys_active` and `shadow_api_keys_expiring_soon` (active keys
+  that expire within 7 days), so an alert can fire before a key runs out.
 - `shadow keys list --expiring <age>` (such as `14d` or `2w`) lists the working keys that
   expire within that time.
 - `GET /keys` takes `expiringDays` (1 to 365) to list the keys that still work and expire

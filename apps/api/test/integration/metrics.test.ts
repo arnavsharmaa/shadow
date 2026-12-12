@@ -96,6 +96,53 @@ describe("GET /metrics", () => {
     }
   });
 
+  it("counts the API keys that work and the ones about to expire", async () => {
+    const clock = new VirtualClock("2026-10-05T09:00:00.000Z");
+    const headers = { authorization: "Bearer scrape-me" };
+    const app = await createTestApp({ env: { SHADOW_API_TOKEN: "scrape-me" }, clock });
+    try {
+      const gauges = async () => {
+        const scrape = await app.app.inject({ method: "GET", url: "/metrics", headers });
+        const value = (name: string) =>
+          new RegExp(`^${name} (\\d+)$`, "m").exec(scrape.body)?.[1] ?? "missing";
+        return [value("shadow_api_keys_active"), value("shadow_api_keys_expiring_soon")];
+      };
+      expect(await gauges()).toEqual(["0", "0"]);
+      const createKey = async (payload: Record<string, unknown>) => {
+        const response = await app.app.inject({
+          method: "POST",
+          url: "/api/v1/keys",
+          headers,
+          payload,
+        });
+        expect(response.statusCode, response.body).toBe(201);
+      };
+      await createKey({ name: "forever", scope: "ingest" });
+      await createKey({ name: "this-week", scope: "read", expiresInDays: 3 });
+      await createKey({ name: "this-month", scope: "read", expiresInDays: 30 });
+      await createKey({ name: "gone", scope: "ingest", expiresInDays: 2 });
+      expect(await gauges()).toEqual(["4", "2"]);
+
+      // A revoked key no longer counts, soon to expire or not.
+      await app.app.inject({ method: "DELETE", url: "/api/v1/keys/gone", headers });
+      expect(await gauges()).toEqual(["3", "1"]);
+      // Past its expiry a key is neither active nor expiring.
+      clock.advance(3 * 24 * 60 * 60 * 1000);
+      expect(await gauges()).toEqual(["2", "0"]);
+      // The 30-day key comes into the week before its expiry.
+      clock.advance(20 * 24 * 60 * 60 * 1000);
+      expect(await gauges()).toEqual(["2", "1"]);
+
+      const scrape = await app.app.inject({ method: "GET", url: "/metrics", headers });
+      expect(scrape.body).toContain("# TYPE shadow_api_keys_active gauge");
+      expect(scrape.body).toContain(
+        "# HELP shadow_api_keys_expiring_soon Active API keys that expire within 7 days.",
+      );
+    } finally {
+      await app.close();
+    }
+  });
+
   it("requires the bearer token when one is configured", async () => {
     const secured = await createTestApp({ env: { SHADOW_API_TOKEN: "scrape-me" } });
     try {
