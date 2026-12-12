@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /keys` takes `expiringDays` (1 to 365) to list the keys that still work and expire
+  within that many days, so they can be rotated before clients are refused.
 - `shadow traces unshare <traceId> --all` revokes every share link of the trace that still
   works and prints the links it revoked.
 - `DELETE /traces/:traceId/shares` revokes every share link of a trace that still works in

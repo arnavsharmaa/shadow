@@ -1370,7 +1370,9 @@ revoked one (`401`) and stays in the listing. `GET /api/v1/keys` lists keys
 (`{ id, name, scope, project, prefix, createdAt, lastUsedAt, revokedAt, expiresAt }`, never
 secrets; `state=active|expired|revoked`, `scope=` and `project=` narrow the list, and
 `unusedDays=N` (1 to 365) keeps the keys not used in the last N days, counting a key that was
-never used from its creation, so `state=active&unusedDays=30` finds credentials to retire),
+never used from its creation, so `state=active&unusedDays=30` finds credentials to retire;
+`expiringDays=N` (1 to 365) keeps the keys that still work and run out within the next N days,
+the ones to rotate before clients start getting `401`),
 `DELETE /api/v1/keys/:nameOrId` revokes one, effective from the next request, and
 `POST /api/v1/keys/:nameOrId/rotate` issues a replacement: it answers
 `201 { key, secret, retired }` with a new key under the same name, scope, project pin and expiry,

@@ -636,6 +636,8 @@ export const apiKeyListQuerySchema = z.object({
   project: z.string().min(1).max(64).optional(),
   /** Only keys not used in the last N days; a key that was never used counts from its creation. */
   unusedDays: z.coerce.number().int().min(1).max(365).optional(),
+  /** Only keys that still work and run out within the next N days; a key without an expiry never does. */
+  expiringDays: z.coerce.number().int().min(1).max(365).optional(),
 });
 export type ApiKeyListQuery = z.infer<typeof apiKeyListQuerySchema>;
 

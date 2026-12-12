@@ -113,4 +113,37 @@ describe("API key list filters", () => {
     expect((await get("unusedDays=366")).statusCode).toBe(400);
     expect((await get("unusedDays=soon")).statusCode).toBe(400);
   });
+
+  it("finds the working keys that expire within a number of days", async () => {
+    await createKey({ name: "deploy", scope: "ingest", expiresInDays: 3 });
+    await createKey({ name: "reports", scope: "read", expiresInDays: 20 });
+    await createKey({ name: "temp", scope: "read", expiresInDays: 2 });
+    const revoked = await t.app.inject({
+      method: "DELETE",
+      url: "/api/v1/keys/temp",
+      headers: admin,
+    });
+    expect(revoked.statusCode, revoked.body).toBe(200);
+
+    // The window reaches as far as the day it names, and no further.
+    expect(await names("expiringDays=7")).toEqual(["deploy"]);
+    expect(await names("expiringDays=3")).toEqual(["deploy"]);
+    expect(await names("expiringDays=2")).toEqual([]);
+    expect(await names("expiringDays=30")).toEqual(["deploy", "reports"]);
+    expect(await names("expiringDays=30&scope=read")).toEqual(["reports"]);
+    // Keys without an expiry never match, nor one that already ran out or was revoked.
+    expect(await names("expiringDays=365")).toEqual(["deploy", "reports"]);
+    expect(await names("expiringDays=365&state=expired")).toEqual([]);
+    expect(await names("expiringDays=365&state=revoked")).toEqual([]);
+    expect(await names("expiringDays=365&state=active")).toEqual(["deploy", "reports"]);
+
+    // Once its expiry passes a key is expired, not expiring.
+    clock.advance(3 * DAY);
+    expect(await names("expiringDays=30")).toEqual(["reports"]);
+    expect(await names("state=expired")).toEqual(["dashboards", "deploy"]);
+
+    expect((await get("expiringDays=0")).statusCode).toBe(400);
+    expect((await get("expiringDays=366")).statusCode).toBe(400);
+    expect((await get("expiringDays=soon")).statusCode).toBe(400);
+  });
 });

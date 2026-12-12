@@ -33,7 +33,10 @@ function toApiKey(row: KeyRow): ApiKey {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Keys by name, optionally only those in one state, with one scope or pinned to one project. */
+/**
+ * Keys by name, optionally only those in one state, with one scope, pinned to one project, idle
+ * for some days or about to expire.
+ */
 export async function listApiKeys(
   ctx: ServiceContext,
   query: ApiKeyListQuery = {},
@@ -57,6 +60,15 @@ export async function listApiKeys(
     const cutoff = iso(new Date(ctx.clock.now() - query.unusedDays * DAY_MS));
     filters.push(
       sql`coalesce(${apiKeys.lastUsedAt}, ${apiKeys.createdAt}) < ${cutoff}::timestamptz`,
+    );
+  }
+  if (query.expiringDays !== undefined) {
+    // Only keys that still work: one that ran out or was revoked has nothing left to rotate.
+    const horizon = iso(new Date(ctx.clock.now() + query.expiringDays * DAY_MS));
+    filters.push(
+      isNull(apiKeys.revokedAt),
+      gt(apiKeys.expiresAt, now),
+      lte(apiKeys.expiresAt, horizon),
     );
   }
   const rows = await ctx.handle.db

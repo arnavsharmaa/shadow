@@ -309,6 +309,14 @@ describe("apiKeyListQuerySchema", () => {
       expect(apiKeyListQuerySchema.safeParse({ unusedDays }).success).toBe(false);
     }
   });
+
+  it("takes a number of days ahead between 1 and 365 for keys about to expire", () => {
+    expect(apiKeyListQuerySchema.parse({ expiringDays: "14" })).toEqual({ expiringDays: 14 });
+    expect(apiKeyListQuerySchema.parse({ expiringDays: 365 }).expiringDays).toBe(365);
+    for (const expiringDays of [0, 366, 2.5, "soon"]) {
+      expect(apiKeyListQuerySchema.safeParse({ expiringDays }).success).toBe(false);
+    }
+  });
 });
 
 describe("shareListQuerySchema", () => {
