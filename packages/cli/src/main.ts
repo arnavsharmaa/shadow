@@ -1746,7 +1746,12 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .option("--state <state>", "only keys that are active, expired or revoked", lifecycleState)
     .option("--scope <scope>", "only keys with this scope: ingest, read or admin", keyScope)
     .option("--project <slug>", "only keys pinned to this project")
-    .option("--unused <age>", "only keys not used for this long, e.g. 30d or 4w", idleDays)
+    .option("--unused <age>", "only keys not used for this long, e.g. 30d or 4w", dayCount)
+    .option(
+      "--expiring <age>",
+      "only working keys that expire within this long, e.g. 14d or 2w",
+      dayCount,
+    )
     .option("--json", "print JSON instead of a table")
     .action(
       async (opts: {
@@ -1754,6 +1759,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         scope?: string;
         project?: string;
         unused?: number;
+        expiring?: number;
         json?: boolean;
       }) => {
         const filters = {
@@ -1761,6 +1767,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           scope: opts.scope,
           project: opts.project,
           unusedDays: opts.unused,
+          expiringDays: opts.expiring,
         };
         const page = await client().get<{ items: ApiKey[] }>("/api/v1/keys", filters);
         if (opts.json) return json(page);
@@ -4640,8 +4647,8 @@ function keyScope(value: string): string {
   return value;
 }
 
-/** Commander parser for `--unused`: whole days, as `30d`, `4w` or a bare number of days. */
-function idleDays(value: string): number {
+/** Commander parser for `--unused` and `--expiring`: whole days, as `30d`, `4w` or a bare number. */
+function dayCount(value: string): number {
   const match = /^(\d+)\s*(d|w)?$/i.exec(value.trim());
   const days = match ? Number(match[1]) * (match[2]?.toLowerCase() === "w" ? 7 : 1) : Number.NaN;
   if (!Number.isInteger(days) || days < 1 || days > 365)

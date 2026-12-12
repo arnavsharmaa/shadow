@@ -1943,6 +1943,50 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["traces", "share", "trc_1", "--expires", "31d"])).toBe(2);
   });
 
+  it("lists the keys that expire soon with --expiring", async () => {
+    const key = {
+      id: "key_2",
+      name: "deploy",
+      scope: "ingest",
+      project: null,
+      prefix: "shk_ijklmnop",
+      createdAt: "2026-09-01T09:00:00.000Z",
+      lastUsedAt: "2026-09-20T09:00:00.000Z",
+      revokedAt: null,
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    };
+    const api = fakeApi({ "GET /api/v1/keys": () => ({ body: { items: [key] } }) });
+    const lastParams = () =>
+      Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
+    expect(await runWith(api, ["keys", "list", "--expiring", "14d"])).toBe(0);
+    expect(lastParams()).toEqual({ expiringDays: "14" });
+    expect(api.captured.out.join("\n")).toMatch(/key_2\s+deploy\s+ingest\s+any\s+shk_ijklmnop…/);
+    // Weeks count as days, and the flag combines with the other filters.
+    expect(
+      await runWith(api, [
+        "keys",
+        "list",
+        "--expiring",
+        "2w",
+        "--scope",
+        "ingest",
+        "--unused",
+        "7",
+      ]),
+    ).toBe(0);
+    expect(lastParams()).toEqual({ expiringDays: "14", scope: "ingest", unusedDays: "7" });
+
+    const calls = api.captured.calls.length;
+    for (const bad of ["0", "366d", "1m", "soon"]) {
+      expect(await runWith(api, ["keys", "list", "--expiring", bad])).toBe(2);
+    }
+    expect(api.captured.calls).toHaveLength(calls);
+
+    const none = fakeApi({ "GET /api/v1/keys": () => ({ body: { items: [] } }) });
+    expect(await runWith(none, ["keys", "list", "--expiring", "30d"])).toBe(0);
+    expect(none.captured.out.at(-1)).toBe("no API keys match");
+  });
+
   it("revokes every working share link of a trace with --all", async () => {
     const revoked = (id: string) => ({
       id,

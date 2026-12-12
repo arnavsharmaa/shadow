@@ -249,6 +249,7 @@ shadow alerts add "cost spike" --metric total_cost --threshold 3 --baseline --wi
 shadow alerts check
 shadow keys create ci-ingest --scope ingest
 shadow keys list --state active --unused 30d        # working keys nobody has used for a month
+shadow keys list --expiring 14d                     # working keys to rotate in the next two weeks
 shadow collections create incident-42 trc_demo_refund_violation --description "refund limit incident"
 shadow traces list --collection incident-42
 shadow audit --trace trc_demo_refund_violation

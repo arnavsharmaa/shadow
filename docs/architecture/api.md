@@ -1403,7 +1403,7 @@ one; `GET /projects` and `GET /agents` list the pinned project only; `GET /trace
 A request outside a key's scope is `403 forbidden`; an unknown or revoked key is `401`. Audit
 entries for requests made with a key use `key:<name>` as the actor regardless of
 `x-shadow-actor`. Without `SHADOW_API_TOKEN` the API is open and keys are not consulted. CLI:
-`shadow keys list [--state active|expired|revoked] [--scope <scope>] [--project <slug>] [--unused 30d]|create <name> --scope ingest|read|admin [--project <slug>] [--expires <days>]|revoke <nameOrId>`
+`shadow keys list [--state active|expired|revoked] [--scope <scope>] [--project <slug>] [--unused 30d] [--expiring 14d]|create <name> --scope ingest|read|admin [--project <slug>] [--expires <days>]|revoke <nameOrId>`
 (`--project` pins an `ingest` or `read` key, `--expires` sets `expiresInDays`), or the
 web app's Settings page; pass a key as
 `--token` or `SHADOW_TOKEN`.
