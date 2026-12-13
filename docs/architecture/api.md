@@ -1409,7 +1409,7 @@ entries for requests made with a key use `key:<name>` as the actor regardless of
 `x-shadow-actor`. Without `SHADOW_API_TOKEN` the API is open and keys are not consulted. CLI:
 `shadow keys list [--state active|expired|revoked] [--scope <scope>] [--project <slug>] [--unused 30d] [--expiring 14d]|create <name> --scope ingest|read|admin [--project <slug>] [--expires <days>]|revoke <nameOrId>`
 (`--project` pins an `ingest` or `read` key, `--expires` sets `expiresInDays`), or the
-web app's Settings page; pass a key as
+web app's Settings page, whose key list narrows by state and by idle time; pass a key as
 `--token` or `SHADOW_TOKEN`.
 
 ### Sampling

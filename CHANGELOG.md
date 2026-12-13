@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The key list on the Settings page narrows to active, expired or revoked keys and to keys not
+  used for 7, 30 or 90 days, and shows how many keys match.
 - The Audit page filters by a range of days (From and To), kept in the address and applied to
   the CSV download as well.
 - The share dialog shows how many links of the trace are open and has a Revoke all button

@@ -750,6 +750,21 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.locator(`[data-testid="key-row"][data-key-name="${name}"]`)).toContainText(
       "revoked",
     );
+    // The list narrows to one state: rotation and revocation leave keys behind that Active hides.
+    const mine = page.locator(`[data-testid="key-row"][data-key-name^="${name}"]`);
+    await expect(mine).toHaveCount(2);
+    await page.getByTestId("key-state-filter").selectOption("active");
+    await expect(mine).toHaveCount(0);
+    await page.getByTestId("key-state-filter").selectOption("revoked");
+    await expect(mine).toHaveCount(2);
+    const shown = await page.locator('[data-testid="key-row"]').count();
+    await expect(page.getByTestId("key-count")).toHaveText(shown === 1 ? "1 key" : `${shown} keys`);
+    // Keys issued a moment ago have not been idle for a week.
+    await page.getByTestId("key-idle-filter").selectOption("7");
+    await expect(mine).toHaveCount(0);
+    await page.getByTestId("key-state-filter").selectOption("");
+    await page.getByTestId("key-idle-filter").selectOption("");
+    await expect(mine).toHaveCount(2);
     // A key that expires within a week carries a warning badge.
     const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
     const soonName = `${name}-soon`;

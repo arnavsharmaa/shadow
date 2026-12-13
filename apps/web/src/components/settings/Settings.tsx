@@ -4,8 +4,8 @@ import { api } from "@/lib/api";
 import { describeWebhook } from "@/lib/features";
 import { dateTime, relativeTime } from "@/lib/format";
 import type { HealthFeatures } from "@/lib/api";
-import type { ApiKey, ApiKeyScope } from "@shadow/schemas";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { API_KEY_STATES, type ApiKey, type ApiKeyScope } from "@shadow/schemas";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 import { PricingTable } from "./PricingTable";
@@ -19,6 +19,9 @@ const SCOPES: { value: ApiKeyScope; label: string; help: string }[] = [
   { value: "read", label: "Read", help: "read traces and statistics, change nothing" },
   { value: "admin", label: "Admin", help: "everything the API token can do, including keys" },
 ];
+
+/** Idle times the key list can be narrowed to: keys not used for at least this many days. */
+const IDLE_DAYS = [7, 30, 90] as const;
 
 /** Keys that expire within this many days get a warning badge, so they are rotated in time. */
 const KEY_EXPIRY_WARNING_DAYS = 7;
@@ -86,7 +89,19 @@ export function Settings() {
   const queryClient = useQueryClient();
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
   const webhookTest = useMutation({ mutationFn: () => api.testWebhook() });
-  const keys = useQuery({ queryKey: ["api-keys"], queryFn: api.apiKeys });
+  const [stateFilter, setStateFilter] = useState<"" | (typeof API_KEY_STATES)[number]>("");
+  const [idleFilter, setIdleFilter] = useState("");
+  const filtered = stateFilter !== "" || idleFilter !== "";
+  const keys = useQuery({
+    queryKey: ["api-keys", stateFilter, idleFilter],
+    queryFn: () =>
+      api.apiKeys({
+        state: stateFilter || undefined,
+        unusedDays: idleFilter ? Number(idleFilter) : undefined,
+      }),
+    // Keep the rows on screen while a changed filter loads.
+    placeholderData: keepPreviousData,
+  });
   const facets = useQuery({ queryKey: ["facets"], queryFn: api.facets });
   const [name, setName] = useState("");
   const [scope, setScope] = useState<ApiKeyScope>("ingest");
@@ -332,6 +347,45 @@ export function Settings() {
               {error}
             </p>
           )}
+          <div className="flex flex-wrap items-center gap-3 border-t border-border px-3 py-2 text-[11px] text-fg-muted">
+            <label className="flex items-center gap-1">
+              Show
+              <select
+                value={stateFilter}
+                onChange={(e) => setStateFilter(e.target.value as typeof stateFilter)}
+                className="h-7 rounded border border-border bg-bg px-1 text-[12px] text-fg"
+                data-testid="key-state-filter"
+              >
+                <option value="">all keys</option>
+                {API_KEY_STATES.map((state) => (
+                  <option key={state} value={state}>
+                    {state}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              Not used for
+              <select
+                value={idleFilter}
+                onChange={(e) => setIdleFilter(e.target.value)}
+                className="h-7 rounded border border-border bg-bg px-1 text-[12px] text-fg"
+                data-testid="key-idle-filter"
+              >
+                <option value="">any time</option>
+                {IDLE_DAYS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
+              </select>
+            </label>
+            {keys.data && (
+              <span className="ml-auto" data-testid="key-count">
+                {keys.data.items.length} {keys.data.items.length === 1 ? "key" : "keys"}
+              </span>
+            )}
+          </div>
           {keys.isError ? (
             <ErrorState error={keys.error} retry={() => keys.refetch()} />
           ) : !keys.data ? (
@@ -340,9 +394,15 @@ export function Settings() {
               <Skeleton className="h-6 w-full" />
             </div>
           ) : keys.data.items.length === 0 ? (
-            <EmptyState title="No API keys yet">
-              Create one above or with `shadow keys create`.
-            </EmptyState>
+            filtered ? (
+              <EmptyState title="No keys match">
+                Change the filters above to see other keys.
+              </EmptyState>
+            ) : (
+              <EmptyState title="No API keys yet">
+                Create one above or with `shadow keys create`.
+              </EmptyState>
+            )
           ) : (
             <table
               className="w-full border-collapse border-t border-border"
