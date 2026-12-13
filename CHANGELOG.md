@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Audit page filters by a range of days (From and To), kept in the address and applied to
+  the CSV download as well.
 - The share dialog shows how many links of the trace are open and has a Revoke all button
   (with a confirmation) that closes them in one step; the audit log says how many went.
 - `/metrics` exposes `shadow_api_keys_active` and `shadow_api_keys_expiring_soon` (active keys

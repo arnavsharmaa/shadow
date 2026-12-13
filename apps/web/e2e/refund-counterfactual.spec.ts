@@ -673,6 +673,36 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       )) {
         expect(action).toBe("view.saved");
       }
+      // A day range keeps today's entries, and drops them when it ends yesterday.
+      const { today, yesterday } = await page.evaluate(() => {
+        const day = (offset: number) => {
+          const d = new Date(Date.now() + offset * 86_400_000);
+          const two = (n: number) => String(n).padStart(2, "0");
+          return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+        };
+        return { today: day(0), yesterday: day(-1) };
+      });
+      await page.getByTestId("audit-from").fill(today);
+      await page.getByTestId("audit-filter").click();
+      await expect(page).toHaveURL(new RegExp(`from=${today}`));
+      await expect(rows.first()).toContainText(name);
+      // The download keeps the range, as the instants the days span.
+      await expect(page.getByTestId("audit-csv")).toHaveAttribute(
+        "href",
+        /from=\d{4}-\d{2}-\d{2}T/,
+      );
+      await page.getByTestId("audit-to").fill(yesterday);
+      await page.getByTestId("audit-filter").click();
+      await expect(page.getByTestId("audit-range-error")).toHaveText("From must not be after To.");
+      await expect(page).not.toHaveURL(/[?&]to=/);
+      await page.getByTestId("audit-from").fill("");
+      await page.getByTestId("audit-filter").click();
+      await expect(page).toHaveURL(new RegExp(`to=${yesterday}`));
+      await expect(page.getByText("Nothing recorded")).toBeVisible();
+      await page.getByTestId("audit-to").fill("");
+      await page.getByTestId("audit-filter").click();
+      await expect(page).not.toHaveURL(/[?&]to=/);
+      await expect(rows.first()).toContainText(name);
       await page.getByTestId("audit-actor").fill("nobody-here");
       await page.getByTestId("audit-actor").press("Enter");
       await expect(page.getByText("Nothing recorded")).toBeVisible();

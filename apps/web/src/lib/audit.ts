@@ -33,6 +33,26 @@ const LABELS: Record<string, string> = {
   "key.revoked": "revoked an API key",
 };
 
+/**
+ * The instants at which a calendar day (`YYYY-MM-DD`, as a date input gives it) starts and ends
+ * in the browser's time zone, or `null` when the text is not a day that exists.
+ */
+export function dayBounds(day: string): { start: string; end: string } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return null;
+  const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const at = (hours: number, minutes: number, seconds: number, ms: number): Date => {
+    const instant = new Date(0);
+    instant.setFullYear(year, month - 1, date);
+    instant.setHours(hours, minutes, seconds, ms);
+    return instant;
+  };
+  const start = at(0, 0, 0, 0);
+  // A day that does not exist, such as 02-30, would roll over into the next month.
+  if (start.getMonth() !== month - 1 || start.getDate() !== date) return null;
+  return { start: start.toISOString(), end: at(23, 59, 59, 999).toISOString() };
+}
+
 /** One line saying what an audit entry did, from its action and details. */
 export function describeAudit(entry: AuditEntry): string {
   const d = entry.details;

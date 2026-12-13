@@ -1,6 +1,6 @@
 import type { AuditEntry } from "@shadow/schemas";
 import { describe, expect, it } from "vitest";
-import { describeAudit } from "./audit";
+import { dayBounds, describeAudit } from "./audit";
 
 const entry = (action: string, details: Record<string, unknown>, targetId = "tgt"): AuditEntry =>
   ({
@@ -14,6 +14,27 @@ const entry = (action: string, details: Record<string, unknown>, targetId = "tgt
     details,
     requestId: null,
   }) as AuditEntry;
+
+describe("dayBounds", () => {
+  it("spans the whole local day, to the millisecond", () => {
+    expect(dayBounds("2026-10-05")).toEqual({
+      start: new Date(2026, 9, 5).toISOString(),
+      end: new Date(2026, 9, 5, 23, 59, 59, 999).toISOString(),
+    });
+    const leap = dayBounds("2028-02-29");
+    expect(leap?.start).toBe(new Date(2028, 1, 29).toISOString());
+    // The next day starts one millisecond after this one ends.
+    expect(Date.parse(dayBounds("2026-10-06")?.start ?? "")).toBe(
+      Date.parse(dayBounds("2026-10-05")?.end ?? "") + 1,
+    );
+  });
+
+  it("refuses text that is not a day that exists", () => {
+    for (const bad of ["", "yesterday", "2026-10", "2026-02-30", "2026-13-01", "26-10-05"]) {
+      expect(dayBounds(bad)).toBeNull();
+    }
+  });
+});
 
 describe("describeAudit", () => {
   it("phrases the common actions with their details", () => {

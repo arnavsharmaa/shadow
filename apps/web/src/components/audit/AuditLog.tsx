@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
-import { describeAudit } from "@/lib/audit";
+import { dayBounds, describeAudit } from "@/lib/audit";
 import { dateTime, relativeTime } from "@/lib/format";
 import { AUDIT_ACTIONS } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -11,19 +11,29 @@ import { Fragment, useState } from "react";
 import { JsonView } from "../json/JsonView";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
-/** The whole audit log, newest first, with action and actor filters and cursor paging. */
+/** The whole audit log, newest first, with action, actor and day-range filters and cursor paging. */
 export function AuditLog() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const action = params.get("action") ?? undefined;
   const actor = params.get("actor") ?? undefined;
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
+  // The address keeps the days as they were picked; the API takes the instants they span.
+  const range = {
+    from: from ? dayBounds(from)?.start : undefined,
+    to: to ? dayBounds(to)?.end : undefined,
+  };
   const cursor = params.get("cursor") ?? undefined;
   const [actorInput, setActorInput] = useState(actor ?? "");
+  const [fromInput, setFromInput] = useState(from ?? "");
+  const [toInput, setToInput] = useState(to ?? "");
+  const [rangeError, setRangeError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const log = useQuery({
-    queryKey: ["audit-log", action, actor, cursor],
-    queryFn: () => api.auditLog({ action, actor, cursor, limit: 50 }),
+    queryKey: ["audit-log", action, actor, from, to, cursor],
+    queryFn: () => api.auditLog({ action, actor, cursor, limit: 50, ...range }),
     refetchInterval: cursor ? false : 30_000,
   });
 
@@ -60,7 +70,17 @@ export function AuditLog() {
           className="flex items-center gap-1 text-[11px] text-fg-muted"
           onSubmit={(e) => {
             e.preventDefault();
-            setParams({ actor: actorInput.trim() || undefined, cursor: undefined });
+            if (fromInput && toInput && fromInput > toInput) {
+              setRangeError("From must not be after To.");
+              return;
+            }
+            setRangeError(null);
+            setParams({
+              actor: actorInput.trim() || undefined,
+              from: fromInput || undefined,
+              to: toInput || undefined,
+              cursor: undefined,
+            });
           }}
         >
           <label htmlFor="audit-actor">Actor</label>
@@ -72,12 +92,35 @@ export function AuditLog() {
             className="h-7 w-36 rounded border border-border bg-bg px-2 text-[12px] text-fg placeholder:text-fg-faint"
             data-testid="audit-actor"
           />
-          <Button type="submit" size="xs">
+          <label htmlFor="audit-from">From</label>
+          <input
+            id="audit-from"
+            type="date"
+            value={fromInput}
+            onChange={(e) => setFromInput(e.target.value)}
+            className="h-7 rounded border border-border bg-bg px-1 text-[12px] text-fg"
+            data-testid="audit-from"
+          />
+          <label htmlFor="audit-to">To</label>
+          <input
+            id="audit-to"
+            type="date"
+            value={toInput}
+            onChange={(e) => setToInput(e.target.value)}
+            className="h-7 rounded border border-border bg-bg px-1 text-[12px] text-fg"
+            data-testid="audit-to"
+          />
+          <Button type="submit" size="xs" data-testid="audit-filter">
             Filter
           </Button>
+          {rangeError && (
+            <span className="text-err" role="alert" data-testid="audit-range-error">
+              {rangeError}
+            </span>
+          )}
         </form>
         <a
-          href={api.auditCsvUrl({ action, actor })}
+          href={api.auditCsvUrl({ action, actor, ...range })}
           className="ml-auto inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
           download
           data-testid="audit-csv"

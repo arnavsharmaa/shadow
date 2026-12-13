@@ -1049,7 +1049,8 @@ The `actor` is whatever the client sends in the `x-shadow-actor` header: the CLI
 treat the log as an operational record, not as proof of identity. CLI: `shadow audit [--trace
 <traceId>] [--action <action>] [--by <actor>] [--target-type <type>] [--target <id>] [--from
 7d] [--to 1h]`, where `--from` and `--to` take an ISO timestamp or an age; the web app lists it
-at `/audit`.
+at `/audit`, where it can be narrowed by action, actor and a range of days (whole days in the
+browser's time zone).
 
 `format=csv` returns every matching entry as one `text/csv` document instead (newest first,
 columns `at, actor, action, targetType, targetId, traceId, requestId, details` with `details`

@@ -549,13 +549,20 @@ export const api = {
   /** A shared trace bundle; the token in the path is the credential. */
   sharedTrace: (token: string) =>
     request<TraceExport>("GET", `/api/v1/shared/${encodeURIComponent(token)}`),
-  auditLog: (filter: { action?: string; actor?: string; cursor?: string; limit?: number }) =>
+  auditLog: (filter: {
+    action?: string;
+    actor?: string;
+    from?: string;
+    to?: string;
+    cursor?: string;
+    limit?: number;
+  }) =>
     request<{ items: AuditEntry[]; nextCursor: string | null }>(
       "GET",
       `/api/v1/audit${query(filter)}`,
     ),
   /** A link that downloads the filtered audit log as CSV (the browser follows it directly). */
-  auditCsvUrl: (filter: { action?: string; actor?: string }) =>
+  auditCsvUrl: (filter: { action?: string; actor?: string; from?: string; to?: string }) =>
     `${apiBaseUrl()}/api/v1/audit${query({ ...filter, format: "csv" })}`,
   audit: (traceId: string) =>
     request<{ items: AuditEntry[]; nextCursor: string | null }>(
