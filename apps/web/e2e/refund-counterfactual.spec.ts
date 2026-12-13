@@ -298,6 +298,35 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(active.getByTestId("share-state")).toHaveText("revoked");
     await page.goto(`/shared/${token}`);
     await expect(page.getByTestId("shared-unavailable")).toBeVisible();
+
+    // Several open links are closed together, after a confirmation.
+    await page.goto("/traces/trc_demo_refund_violation");
+    await page.getByTestId("share-trace").click();
+    const again = page.getByTestId("share-dialog");
+    await expect(again.getByTestId("share-table")).toBeVisible();
+    for (const note of ["e2e-first", "e2e-second"]) {
+      await again.getByTestId("share-note").fill(note);
+      await again.getByTestId("create-share").click();
+      await expect(
+        again.locator('[data-testid="share-row"]', { hasText: note }).first(),
+      ).toBeVisible();
+    }
+    const second = await again.getByTestId("share-viewer-link").textContent();
+    const secondToken = (second ?? "").split("/shared/")[1] ?? "";
+    await expect(again.getByTestId("share-summary")).toContainText(/\d+ links are open\./);
+    // Cancelling leaves the links alone.
+    await again.getByTestId("revoke-all-shares").click();
+    await again.getByRole("button", { name: "Cancel" }).click();
+    await expect(again.getByTestId("share-summary")).toContainText(/\d+ links are open\./);
+    await again.getByTestId("revoke-all-shares").click();
+    await again.getByTestId("confirm-revoke-all").click();
+    await expect(again.getByTestId("share-summary")).toHaveCount(0);
+    await expect(again.locator('[data-testid="share-state"]', { hasText: "active" })).toHaveCount(
+      0,
+    );
+    await expect(again.getByTestId("share-created")).toHaveCount(0);
+    await page.goto(`/shared/${secondToken}`);
+    await expect(page.getByTestId("shared-unavailable")).toBeVisible();
   });
 
   test("OTLP-imported traces fork without replay", async ({ page, request }) => {

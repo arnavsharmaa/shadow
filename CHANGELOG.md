@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The share dialog shows how many links of the trace are open and has a Revoke all button
+  (with a confirmation) that closes them in one step; the audit log says how many went.
 - `/metrics` exposes `shadow_api_keys_active` and `shadow_api_keys_expiring_soon` (active keys
   that expire within 7 days), so an alert can fire before a key runs out.
 - `shadow keys list --expiring <age>` (such as `14d` or `2w`) lists the working keys that

@@ -37,6 +37,10 @@ const LABELS: Record<string, string> = {
 export function describeAudit(entry: AuditEntry): string {
   const d = entry.details;
   const name = typeof d.name === "string" ? d.name : null;
+  // Revoking every link of a trace is one entry that carries how many went.
+  if (entry.action === "share.revoked" && typeof d.count === "number") {
+    return `revoked ${d.count} share link${d.count === 1 ? "" : "s"} at once`;
+  }
   switch (entry.action) {
     case "fork.created":
       return `forked ${name ?? entry.targetId}`;

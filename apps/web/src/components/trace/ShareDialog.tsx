@@ -27,7 +27,7 @@ function shareState(share: TraceShare, now: number): "active" | "expired" | "rev
 
 /**
  * Read-only share links for one trace: create one (the token is shown once, here), copy the
- * viewer or bundle URL, and revoke links that are no longer needed.
+ * viewer or bundle URL, and revoke links that are no longer needed, one by one or all at once.
  */
 export function ShareDialog({ traceId, open, onClose }: Props) {
   const queryClient = useQueryClient();
@@ -43,6 +43,7 @@ export function ShareDialog({ traceId, open, onClose }: Props) {
   );
   const [copied, setCopied] = useState<"viewer" | "bundle" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [now] = useState(() => Date.now());
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["shares", traceId] });
@@ -70,6 +71,19 @@ export function ShareDialog({ traceId, open, onClose }: Props) {
     },
     onError: fail,
   });
+  const revokeAll = useMutation({
+    mutationFn: () => api.revokeAllShares(traceId),
+    onSuccess: async () => {
+      setCreated(null);
+      setConfirmAll(false);
+      setError(null);
+      await refresh();
+    },
+    onError: fail,
+  });
+  const openCount = (shares.data?.items ?? []).filter(
+    (share) => shareState(share, now) === "active",
+  ).length;
 
   const viewerUrl = created
     ? `${typeof window === "undefined" ? "" : window.location.origin}/shared/${created.token}`
@@ -90,6 +104,7 @@ export function ShareDialog({ traceId, open, onClose }: Props) {
       onClose={() => {
         setCreated(null);
         setError(null);
+        setConfirmAll(false);
         onClose();
       }}
       title="Share this trace"
@@ -196,62 +211,104 @@ export function ShareDialog({ traceId, open, onClose }: Props) {
           creation.
         </EmptyState>
       ) : (
-        <table className="w-full border-collapse text-[12px]" data-testid="share-table">
-          <thead className="text-left text-[11px] uppercase tracking-wide text-fg-muted">
-            <tr>
-              <th className="px-4 py-1">Link</th>
-              <th className="px-3 py-1">State</th>
-              <th className="px-3 py-1">Expires</th>
-              <th className="px-3 py-1">Opened</th>
-              <th className="px-3 py-1">Note</th>
-              <th className="px-3 py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {shares.data.items.map((share) => {
-              const state = shareState(share, now);
-              return (
-                <tr
-                  key={share.id}
-                  className="border-t border-border"
-                  data-testid="share-row"
-                  data-share-id={share.id}
+        <>
+          {openCount > 0 && (
+            <div
+              className="flex items-center gap-2 border-b border-border px-4 py-1.5 text-[12px]"
+              data-testid="share-summary"
+            >
+              <span className="text-fg-muted">
+                {openCount === 1 ? "1 link is open." : `${openCount} links are open.`}
+              </span>
+              {confirmAll ? (
+                <>
+                  <span className="ml-auto" role="status">
+                    Revoke {openCount === 1 ? "it" : `all ${openCount}`}? Whoever holds a link loses
+                    access.
+                  </span>
+                  <Button
+                    size="xs"
+                    variant="danger"
+                    disabled={revokeAll.isPending}
+                    onClick={() => revokeAll.mutate()}
+                    data-testid="confirm-revoke-all"
+                  >
+                    Revoke
+                  </Button>
+                  <Button size="xs" variant="ghost" onClick={() => setConfirmAll(false)}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="ml-auto"
+                  onClick={() => setConfirmAll(true)}
+                  data-testid="revoke-all-shares"
                 >
-                  <td className="px-4 py-1.5 font-mono text-[11px]">{share.id}</td>
-                  <td className="px-3 py-1.5" data-testid="share-state">
-                    <Badge tone={state === "active" ? "ok" : "muted"}>{state}</Badge>
-                  </td>
-                  <td className="px-3 py-1.5" title={share.expiresAt}>
-                    {relativeTime(share.expiresAt)}
-                  </td>
-                  <td className="px-3 py-1.5">
-                    {share.accessCount}×
-                    {share.lastAccessedAt ? (
-                      <span className="text-fg-faint">
-                        {" "}
-                        · last {relativeTime(share.lastAccessedAt)}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-1.5">{share.note ?? ""}</td>
-                  <td className="px-3 py-1.5 text-right whitespace-nowrap">
-                    {state === "active" && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        disabled={revoke.isPending}
-                        onClick={() => revoke.mutate(share)}
-                        data-testid="revoke-share"
-                      >
-                        Revoke
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  Revoke all
+                </Button>
+              )}
+            </div>
+          )}
+          <table className="w-full border-collapse text-[12px]" data-testid="share-table">
+            <thead className="text-left text-[11px] uppercase tracking-wide text-fg-muted">
+              <tr>
+                <th className="px-4 py-1">Link</th>
+                <th className="px-3 py-1">State</th>
+                <th className="px-3 py-1">Expires</th>
+                <th className="px-3 py-1">Opened</th>
+                <th className="px-3 py-1">Note</th>
+                <th className="px-3 py-1" />
+              </tr>
+            </thead>
+            <tbody>
+              {shares.data.items.map((share) => {
+                const state = shareState(share, now);
+                return (
+                  <tr
+                    key={share.id}
+                    className="border-t border-border"
+                    data-testid="share-row"
+                    data-share-id={share.id}
+                  >
+                    <td className="px-4 py-1.5 font-mono text-[11px]">{share.id}</td>
+                    <td className="px-3 py-1.5" data-testid="share-state">
+                      <Badge tone={state === "active" ? "ok" : "muted"}>{state}</Badge>
+                    </td>
+                    <td className="px-3 py-1.5" title={share.expiresAt}>
+                      {relativeTime(share.expiresAt)}
+                    </td>
+                    <td className="px-3 py-1.5">
+                      {share.accessCount}×
+                      {share.lastAccessedAt ? (
+                        <span className="text-fg-faint">
+                          {" "}
+                          · last {relativeTime(share.lastAccessedAt)}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-1.5">{share.note ?? ""}</td>
+                    <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                      {state === "active" && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          disabled={revoke.isPending}
+                          onClick={() => revoke.mutate(share)}
+                          data-testid="revoke-share"
+                        >
+                          Revoke
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
       )}
     </Dialog>
   );

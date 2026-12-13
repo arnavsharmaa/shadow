@@ -594,6 +594,12 @@ export const api = {
       `/api/v1/traces/${encodeURIComponent(traceId)}/shares`,
       body,
     ),
+  /** Revokes every link of the trace that still works; answers the links it revoked. */
+  revokeAllShares: (traceId: string) =>
+    request<{ items: TraceShare[] }>(
+      "DELETE",
+      `/api/v1/traces/${encodeURIComponent(traceId)}/shares`,
+    ),
   revokeShare: (traceId: string, shareId: string) =>
     request<TraceShare>(
       "DELETE",

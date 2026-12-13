@@ -44,6 +44,19 @@ describe("describeAudit", () => {
     ).toBe("added 2 trace(s) to collection incident");
   });
 
+  it("says how many share links one revoke-all closed", () => {
+    expect(describeAudit(entry("share.revoked", { count: 3, shareIds: ["a", "b", "c"] }))).toBe(
+      "revoked 3 share links at once",
+    );
+    expect(describeAudit(entry("share.revoked", { count: 1, shareIds: ["a"] }))).toBe(
+      "revoked 1 share link at once",
+    );
+    // A single link revoked by id keeps the plain label.
+    expect(describeAudit(entry("share.revoked", { shareId: "shr_1" }))).toBe(
+      "revoked a share link",
+    );
+  });
+
   it("falls back to a label, appending a name when there is one", () => {
     expect(describeAudit(entry("view.saved", { name: "costly failures" }))).toBe(
       "saved a shared view: costly failures",

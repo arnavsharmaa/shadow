@@ -1005,7 +1005,8 @@ Revokes every link of the trace that still works and returns `{ items: [TraceSha
 links it revoked, newest first: the way to close a trace to everyone who holds a link. Links
 that already ran out or were revoked are left as they are, so an empty `items` means nothing
 was open. Audited once as `share.revoked` with `count` and `shareIds`. CLI: `shadow traces
-unshare <traceId> --all`.
+unshare <traceId> --all`; the share dialog on the trace page has a Revoke all button that asks
+for confirmation first.
 
 ### `GET /api/v1/shared/:token`
 
