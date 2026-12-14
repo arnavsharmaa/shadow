@@ -88,15 +88,27 @@ export function AgentStats() {
             ))}
           </select>
         </label>
-        <Button
-          size="xs"
-          variant="ghost"
-          className="ml-auto"
-          onClick={() => setRulesOpen(true)}
-          data-testid="manage-alerts"
-        >
-          Alert rules
-        </Button>
+        <span className="ml-auto flex items-center gap-3">
+          {stats.data && (
+            // The range the rows on screen were computed for, so the file matches the table.
+            <a
+              href={api.agentStatsCsvUrl({ from: stats.data.from ?? undefined, project })}
+              className="inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
+              download
+              data-testid="agent-csv"
+            >
+              Download CSV
+            </a>
+          )}
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => setRulesOpen(true)}
+            data-testid="manage-alerts"
+          >
+            Alert rules
+          </Button>
+        </span>
         {stats.data && (
           <span className="text-[11px] text-fg-faint">
             {stats.data.items.reduce((sum, a) => sum + a.traces, 0)} traces across{" "}

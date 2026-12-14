@@ -369,6 +369,9 @@ export const api = {
       "GET",
       `/api/v1/stats/agents${query(filter)}`,
     ),
+  /** A link that downloads the per-agent statistics as CSV (the browser follows it directly). */
+  agentStatsCsvUrl: (filter: { from?: string; to?: string; project?: string } = {}) =>
+    `${apiBaseUrl()}/api/v1/stats/agents${query({ ...filter, format: "csv" })}`,
   listTraces: (filters: TraceFilters) =>
     request<TracePage>(
       "GET",

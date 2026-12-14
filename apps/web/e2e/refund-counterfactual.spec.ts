@@ -593,7 +593,7 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.locator('[data-testid="event-note"]')).toHaveCount(before);
   });
 
-  test("the agents page summarises traces per agent", async ({ page }) => {
+  test("the agents page summarises traces per agent", async ({ page, request }) => {
     await page.goto("/");
     await page.getByTestId("nav-agents").click();
     await expect(page).toHaveURL(/\/agents/);
@@ -603,9 +603,21 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     const refund = page.locator('[data-testid="agent-row"][data-agent-slug="refund-agent"]');
     await expect(refund).toBeVisible();
     await expect(refund.getByTestId("agent-policy-violations")).not.toHaveText("0");
+    // The download answers the rows on screen as a spreadsheet.
+    const csv = page.getByTestId("agent-csv");
+    await expect(csv).toHaveAttribute("href", /\/api\/v1\/stats\/agents\?format=csv$/);
+    const sheet = await request.get((await csv.getAttribute("href")) ?? "");
+    expect(sheet.status()).toBe(200);
+    expect(sheet.headers()["content-type"]).toContain("text/csv");
+    const lines = (await sheet.text()).trim().split("\r\n");
+    expect(lines[0]).toMatch(/^agentSlug,/);
+    expect(lines.length - 1).toBe(await rows.count());
+    expect(lines.some((line) => line.startsWith("refund-agent,"))).toBe(true);
     await page.getByTestId("agent-range").selectOption("24h");
     await expect(page).toHaveURL(/range=24h/);
     await expect(page.getByTestId("agent-stats")).toContainText("No traces in this range");
+    // A narrower range goes into the link as the instant the rows start at.
+    await expect(csv).toHaveAttribute("href", /[?&]from=\d{4}-\d{2}-\d{2}T/);
     await page.getByTestId("agent-range").selectOption("all");
     await expect(refund).toBeVisible();
     await refund.getByTestId("agent-link").click();

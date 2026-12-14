@@ -190,7 +190,8 @@ constant in the number of events. `format=csv` answers the same rows as a spread
 (`shadow-agent-stats.csv`: one column per field except the internal `agentId`, an empty cell
 where an average is `null`, the header alone when no trace is in range).
 CLI: `shadow agents [--project] [--collection] [--from] [--to] [--csv | --out <file>]`, for example
-`shadow agents --from 7d`.
+`shadow agents --from 7d`. The Agents page has a Download CSV link for the range and project on
+screen.
 
 ### `GET /api/v1/stats/models?from=&to=&project=&agent=&collection=`
 

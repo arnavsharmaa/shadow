@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Agents page has a Download CSV link that saves the per-agent statistics for the range
+  and project on screen.
 - The key list on the Settings page narrows to the working keys that expire within 7, 30 or 90
   days, so the ones to rotate next are one choice away.
 - Each row of the Audit page has a History button that narrows the log to that entry's target
