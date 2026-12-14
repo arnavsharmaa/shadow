@@ -53,6 +53,18 @@ export function dayBounds(day: string): { start: string; end: string } | null {
   return { start: start.toISOString(), end: at(23, 59, 59, 999).toISOString() };
 }
 
+const TARGET_NOUNS = new Map([
+  ["key", "API key"],
+  ["view", "shared view"],
+  ["alert", "alert rule"],
+  ["job", "batch job"],
+]);
+
+/** What an audit entry's target type is called in a sentence; unknown types read as they are. */
+export function targetNoun(targetType: string): string {
+  return TARGET_NOUNS.get(targetType) ?? targetType;
+}
+
 /** One line saying what an audit entry did, from its action and details. */
 export function describeAudit(entry: AuditEntry): string {
   const d = entry.details;

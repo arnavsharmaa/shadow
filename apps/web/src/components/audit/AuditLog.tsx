@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
-import { dayBounds, describeAudit } from "@/lib/audit";
+import { dayBounds, describeAudit, targetNoun } from "@/lib/audit";
 import { dateTime, relativeTime } from "@/lib/format";
 import { AUDIT_ACTIONS } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -11,13 +11,18 @@ import { Fragment, useState } from "react";
 import { JsonView } from "../json/JsonView";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
-/** The whole audit log, newest first, with action, actor and day-range filters and cursor paging. */
+/**
+ * The whole audit log, newest first, with action, actor, target and day-range filters and
+ * cursor paging.
+ */
 export function AuditLog() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const action = params.get("action") ?? undefined;
   const actor = params.get("actor") ?? undefined;
+  const targetType = params.get("targetType") ?? undefined;
+  const targetId = params.get("targetId") ?? undefined;
   const from = params.get("from") ?? undefined;
   const to = params.get("to") ?? undefined;
   // The address keeps the days as they were picked; the API takes the instants they span.
@@ -32,8 +37,9 @@ export function AuditLog() {
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const log = useQuery({
-    queryKey: ["audit-log", action, actor, from, to, cursor],
-    queryFn: () => api.auditLog({ action, actor, cursor, limit: 50, ...range }),
+    queryKey: ["audit-log", action, actor, targetType, targetId, from, to, cursor],
+    queryFn: () =>
+      api.auditLog({ action, actor, targetType, targetId, cursor, limit: 50, ...range }),
     refetchInterval: cursor ? false : 30_000,
   });
 
@@ -119,8 +125,27 @@ export function AuditLog() {
             </span>
           )}
         </form>
+        {targetId && (
+          <span
+            className="flex items-center gap-1 rounded border border-border bg-bg py-0.5 pl-2 pr-1 text-[11px]"
+            data-testid="audit-target-filter"
+          >
+            Only {targetNoun(targetType ?? "target")} <span className="mono">{targetId}</span>
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() =>
+                setParams({ targetType: undefined, targetId: undefined, cursor: undefined })
+              }
+              title="Show every target again"
+              data-testid="audit-target-clear"
+            >
+              Clear
+            </Button>
+          </span>
+        )}
         <a
-          href={api.auditCsvUrl({ action, actor, ...range })}
+          href={api.auditCsvUrl({ action, actor, targetType, targetId, ...range })}
           className="ml-auto inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
           download
           data-testid="audit-csv"
@@ -194,7 +219,24 @@ export function AuditLog() {
                         <span className="text-fg-faint">–</span>
                       )}
                     </td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="space-x-1 whitespace-nowrap px-3 py-1.5 text-right">
+                      {!(entry.targetType === targetType && entry.targetId === targetId) && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          onClick={() =>
+                            setParams({
+                              targetType: entry.targetType,
+                              targetId: entry.targetId,
+                              cursor: undefined,
+                            })
+                          }
+                          title={`Show only what happened to this ${targetNoun(entry.targetType)}`}
+                          data-testid="audit-target"
+                        >
+                          History
+                        </Button>
+                      )}
                       <Button
                         size="xs"
                         variant="ghost"

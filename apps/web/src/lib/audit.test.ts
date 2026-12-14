@@ -1,6 +1,6 @@
 import type { AuditEntry } from "@shadow/schemas";
 import { describe, expect, it } from "vitest";
-import { dayBounds, describeAudit } from "./audit";
+import { dayBounds, describeAudit, targetNoun } from "./audit";
 
 const entry = (action: string, details: Record<string, unknown>, targetId = "tgt"): AuditEntry =>
   ({
@@ -33,6 +33,21 @@ describe("dayBounds", () => {
     for (const bad of ["", "yesterday", "2026-10", "2026-02-30", "2026-13-01", "26-10-05"]) {
       expect(dayBounds(bad)).toBeNull();
     }
+  });
+});
+
+describe("targetNoun", () => {
+  it("names the target types that are not words on their own", () => {
+    expect(targetNoun("key")).toBe("API key");
+    expect(targetNoun("view")).toBe("shared view");
+    expect(targetNoun("alert")).toBe("alert rule");
+    expect(targetNoun("job")).toBe("batch job");
+  });
+
+  it("leaves the other types, and ones it has never seen, as they are", () => {
+    expect(targetNoun("trace")).toBe("trace");
+    expect(targetNoun("collection")).toBe("collection");
+    expect(targetNoun("toString")).toBe("toString");
   });
 });
 

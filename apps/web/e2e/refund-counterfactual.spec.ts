@@ -666,6 +666,20 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await rows.first().getByTestId("audit-details").click();
       await expect(page.getByText("status=failed").first()).toBeVisible();
 
+      // History narrows the log to one target: the view saved above and nothing else.
+      await rows.first().getByTestId("audit-target").click();
+      await expect(page).toHaveURL(new RegExp(`targetType=view&targetId=${id}`));
+      await expect(page.getByTestId("audit-target-filter")).toContainText(`shared view ${id}`);
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first().getByTestId("audit-target")).toHaveCount(0);
+      await expect(page.getByTestId("audit-csv")).toHaveAttribute(
+        "href",
+        new RegExp(`targetType=view&targetId=${id}`),
+      );
+      await page.getByTestId("audit-target-clear").click();
+      await expect(page).not.toHaveURL(/targetId=/);
+      await expect(rows.nth(1)).toBeVisible();
+
       await page.getByTestId("audit-action").selectOption("view.saved");
       await expect(page).toHaveURL(/action=view\.saved/);
       for (const action of await rows.evaluateAll((els) =>

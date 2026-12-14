@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- Each row of the Audit page has a History button that narrows the log to that entry's target
+  (one key, view, alert rule, trace and so on); the filter stays in the address and applies to
+  the CSV download.
 - The key list on the Settings page narrows to active, expired or revoked keys and to keys not
   used for 7, 30 or 90 days, and shows how many keys match.
 - The Audit page filters by a range of days (From and To), kept in the address and applied to

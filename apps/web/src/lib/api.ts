@@ -554,6 +554,8 @@ export const api = {
   auditLog: (filter: {
     action?: string;
     actor?: string;
+    targetType?: string;
+    targetId?: string;
     from?: string;
     to?: string;
     cursor?: string;
@@ -564,8 +566,14 @@ export const api = {
       `/api/v1/audit${query(filter)}`,
     ),
   /** A link that downloads the filtered audit log as CSV (the browser follows it directly). */
-  auditCsvUrl: (filter: { action?: string; actor?: string; from?: string; to?: string }) =>
-    `${apiBaseUrl()}/api/v1/audit${query({ ...filter, format: "csv" })}`,
+  auditCsvUrl: (filter: {
+    action?: string;
+    actor?: string;
+    targetType?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+  }) => `${apiBaseUrl()}/api/v1/audit${query({ ...filter, format: "csv" })}`,
   audit: (traceId: string) =>
     request<{ items: AuditEntry[]; nextCursor: string | null }>(
       "GET",
