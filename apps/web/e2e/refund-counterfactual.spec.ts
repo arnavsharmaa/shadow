@@ -789,6 +789,15 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await page.reload();
     const soonRow = page.locator(`[data-testid="key-row"][data-key-name="${soonName}"]`);
     await expect(soonRow.getByTestId("key-expiring")).toHaveText("expires in 3d");
+    // Expiring within a week keeps that key and hides the ones with more time, none or no use.
+    const revoked = page.locator(`[data-testid="key-row"][data-key-name="${name}"]`);
+    await expect(revoked).toHaveCount(1);
+    await page.getByTestId("key-expiry-filter").selectOption("7");
+    await expect(revoked).toHaveCount(0);
+    await expect(soonRow).toBeVisible();
+    await expect(page.locator('[data-testid="key-expiry"]', { hasText: "never" })).toHaveCount(0);
+    await page.getByTestId("key-expiry-filter").selectOption("");
+    await expect(revoked).toHaveCount(1);
     await request.delete(`${apiUrl}/api/v1/keys/${encodeURIComponent(soonName)}`);
     await page.getByTestId("nav-settings").click();
     await expect(page.getByTestId("settings")).toBeVisible();

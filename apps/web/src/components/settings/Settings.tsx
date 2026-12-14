@@ -23,6 +23,9 @@ const SCOPES: { value: ApiKeyScope; label: string; help: string }[] = [
 /** Idle times the key list can be narrowed to: keys not used for at least this many days. */
 const IDLE_DAYS = [7, 30, 90] as const;
 
+/** Horizons the key list can be narrowed to: working keys that expire within this many days. */
+const EXPIRY_DAYS = [7, 30, 90] as const;
+
 /** Keys that expire within this many days get a warning badge, so they are rotated in time. */
 const KEY_EXPIRY_WARNING_DAYS = 7;
 
@@ -91,13 +94,15 @@ export function Settings() {
   const webhookTest = useMutation({ mutationFn: () => api.testWebhook() });
   const [stateFilter, setStateFilter] = useState<"" | (typeof API_KEY_STATES)[number]>("");
   const [idleFilter, setIdleFilter] = useState("");
-  const filtered = stateFilter !== "" || idleFilter !== "";
+  const [expiryFilter, setExpiryFilter] = useState("");
+  const filtered = stateFilter !== "" || idleFilter !== "" || expiryFilter !== "";
   const keys = useQuery({
-    queryKey: ["api-keys", stateFilter, idleFilter],
+    queryKey: ["api-keys", stateFilter, idleFilter, expiryFilter],
     queryFn: () =>
       api.apiKeys({
         state: stateFilter || undefined,
         unusedDays: idleFilter ? Number(idleFilter) : undefined,
+        expiringDays: expiryFilter ? Number(expiryFilter) : undefined,
       }),
     // Keep the rows on screen while a changed filter loads.
     placeholderData: keepPreviousData,
@@ -374,6 +379,22 @@ export function Settings() {
               >
                 <option value="">any time</option>
                 {IDLE_DAYS.map((days) => (
+                  <option key={days} value={days}>
+                    {days} days
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              Expiring within
+              <select
+                value={expiryFilter}
+                onChange={(e) => setExpiryFilter(e.target.value)}
+                className="h-7 rounded border border-border bg-bg px-1 text-[12px] text-fg"
+                data-testid="key-expiry-filter"
+              >
+                <option value="">any time</option>
+                {EXPIRY_DAYS.map((days) => (
                   <option key={days} value={days}>
                     {days} days
                   </option>

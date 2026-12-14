@@ -499,8 +499,11 @@ export const api = {
   ) => request<AlertRule>("PATCH", `/api/v1/alerts/rules/${encodeURIComponent(ruleId)}`, body),
   deleteAlertRule: (ruleId: string) =>
     request<void>("DELETE", `/api/v1/alerts/rules/${encodeURIComponent(ruleId)}`),
-  /** Keys by name; `state` and `unusedDays` narrow the list to one state or to idle keys. */
-  apiKeys: (filter: { state?: string; unusedDays?: number } = {}) =>
+  /**
+   * Keys by name; `state`, `unusedDays` and `expiringDays` narrow the list to one state, to
+   * idle keys or to working keys that expire within that many days.
+   */
+  apiKeys: (filter: { state?: string; unusedDays?: number; expiringDays?: number } = {}) =>
     request<{ items: ApiKey[] }>("GET", `/api/v1/keys${query(filter)}`),
   createApiKey: (body: { name: string; scope: ApiKeyScope; project?: string }) =>
     request<{ key: ApiKey; secret: string }>("POST", "/api/v1/keys", body),

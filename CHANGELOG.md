@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The key list on the Settings page narrows to the working keys that expire within 7, 30 or 90
+  days, so the ones to rotate next are one choice away.
 - Each row of the Audit page has a History button that narrows the log to that entry's target
   (one key, view, alert rule, trace and so on); the filter stays in the address and applies to
   the CSV download.
