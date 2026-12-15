@@ -685,6 +685,27 @@ export const auditListQuerySchema = cursorPageQuerySchema.extend({
 });
 export type AuditListQuery = z.infer<typeof auditListQuerySchema>;
 
+/** The filters of the audit listing without paging: what a summary counts. */
+export const auditSummaryQuerySchema = auditListQuerySchema.omit({
+  cursor: true,
+  limit: true,
+  format: true,
+});
+export type AuditSummaryQuery = z.infer<typeof auditSummaryQuerySchema>;
+
+/** How many audit entries match, the time they span, and who did what most. */
+export const auditSummarySchema = z.object({
+  total: z.number().int().nonnegative(),
+  /** When the oldest and the newest matching entry were recorded; `null` when none match. */
+  firstAt: z.iso.datetime({ offset: true }).nullable(),
+  lastAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Every action that occurs, most frequent first. */
+  actions: z.array(z.object({ action: z.string().max(64), count: z.number().int().positive() })),
+  /** The busiest actors, most entries first; the list is capped, `total` is not. */
+  actors: z.array(z.object({ actor: z.string().max(128), count: z.number().int().positive() })),
+});
+export type AuditSummary = z.infer<typeof auditSummarySchema>;
+
 export const batchJobListQuerySchema = z.object({
   status: z.enum(BATCH_JOB_STATUSES).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),

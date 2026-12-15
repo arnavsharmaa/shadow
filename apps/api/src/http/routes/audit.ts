@@ -1,6 +1,6 @@
-import { auditListQuerySchema } from "@shadow/schemas";
+import { auditListQuerySchema, auditSummaryQuerySchema } from "@shadow/schemas";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
-import { listAudit } from "../../services/audit.js";
+import { listAudit, summarizeAudit } from "../../services/audit.js";
 import { csvLine } from "../csv.js";
 
 /** Entries a CSV export may hold; the JSON listing pages beyond this with cursors. */
@@ -45,5 +45,12 @@ export const auditRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.header("x-shadow-truncated", count >= MAX_CSV_ENTRIES ? "true" : "false");
       return reply.send(lines.join(""));
     },
+  );
+
+  /** The matching entries counted by action and by actor: who did what, and how often. */
+  app.get(
+    "/audit/summary",
+    { schema: { tags: ["audit"], querystring: auditSummaryQuerySchema } },
+    async (request) => summarizeAudit(app.services, request.query),
   );
 };

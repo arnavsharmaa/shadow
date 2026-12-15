@@ -1,10 +1,17 @@
 import { toJson } from "@shadow/core";
-import type { AuditAction, AuditEntry, AuditListQuery, JsonObject } from "@shadow/schemas";
-import { and, desc, eq, gte, lt, lte, sql, type SQL } from "drizzle-orm";
+import type {
+  AuditAction,
+  AuditEntry,
+  AuditListQuery,
+  AuditSummary,
+  AuditSummaryQuery,
+  JsonObject,
+} from "@shadow/schemas";
+import { and, asc, desc, eq, gte, lt, lte, max, min, sql, type SQL } from "drizzle-orm";
 import { auditLog } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
-import { iso } from "./mappers.js";
+import { iso, isoOrNull } from "./mappers.js";
 
 export interface AuditInput {
   actor: string;
@@ -81,6 +88,47 @@ function toAuditEntry(row: AuditRow): AuditEntry {
     traceId: row.traceId,
     details: row.details as JsonObject,
     requestId: row.requestId,
+  };
+}
+
+/** Actors a summary names; entries by the others still count towards its total. */
+export const MAX_SUMMARY_ACTORS = 50;
+
+/**
+ * How many entries match a filter, the time they span, and the counts by action and by
+ * actor, most frequent first (ties by name).
+ */
+export async function summarizeAudit(
+  ctx: ServiceContext,
+  query: AuditSummaryQuery,
+): Promise<AuditSummary> {
+  const filters = auditFilters(query);
+  const where = filters.length > 0 ? and(...filters) : undefined;
+  const entries = sql<number>`count(*)`;
+  const db = ctx.handle.db;
+  const [totals] = await db
+    .select({ total: entries, firstAt: min(auditLog.at), lastAt: max(auditLog.at) })
+    .from(auditLog)
+    .where(where);
+  const actions = await db
+    .select({ action: auditLog.action, count: entries })
+    .from(auditLog)
+    .where(where)
+    .groupBy(auditLog.action)
+    .orderBy(desc(entries), asc(auditLog.action));
+  const actors = await db
+    .select({ actor: auditLog.actor, count: entries })
+    .from(auditLog)
+    .where(where)
+    .groupBy(auditLog.actor)
+    .orderBy(desc(entries), asc(auditLog.actor))
+    .limit(MAX_SUMMARY_ACTORS);
+  return {
+    total: Number(totals?.total ?? 0),
+    firstAt: isoOrNull(totals?.firstAt),
+    lastAt: isoOrNull(totals?.lastAt),
+    actions: actions.map((row) => ({ action: row.action, count: Number(row.count) })),
+    actors: actors.map((row) => ({ actor: row.actor, count: Number(row.count) })),
   };
 }
 

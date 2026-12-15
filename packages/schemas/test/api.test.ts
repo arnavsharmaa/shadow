@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   apiKeyListQuerySchema,
   auditListQuerySchema,
+  auditSummaryQuerySchema,
+  auditSummarySchema,
   batchCounterfactualBodySchema,
   collectionTracesBodySchema,
   comparisonListQuerySchema,
@@ -383,5 +385,57 @@ describe("auditListQuerySchema", () => {
     });
     expect(auditListQuerySchema.safeParse({ targetType: "x".repeat(33) }).success).toBe(false);
     expect(auditListQuerySchema.safeParse({ targetId: "x".repeat(129) }).success).toBe(false);
+  });
+});
+
+describe("auditSummaryQuerySchema", () => {
+  it("keeps the filters of the listing and drops paging and the format", () => {
+    expect(auditSummaryQuerySchema.parse({})).toEqual({});
+    expect(
+      auditSummaryQuerySchema.parse({
+        action: "key.*",
+        actor: "ana",
+        targetType: "key",
+        from: "2026-10-01T10:00:00.000Z",
+        limit: "5",
+        cursor: "abc",
+        format: "csv",
+      }),
+    ).toEqual({
+      action: "key.*",
+      actor: "ana",
+      targetType: "key",
+      from: "2026-10-01T10:00:00.000Z",
+    });
+    expect(auditSummaryQuerySchema.safeParse({ to: "yesterday" }).success).toBe(false);
+    expect(auditSummaryQuerySchema.safeParse({ actor: "x".repeat(129) }).success).toBe(false);
+  });
+});
+
+describe("auditSummarySchema", () => {
+  it("takes counts by action and actor, and an empty summary", () => {
+    const summary = {
+      total: 3,
+      firstAt: "2026-10-01T10:00:00.000Z",
+      lastAt: "2026-10-01T12:00:00.000Z",
+      actions: [
+        { action: "key.created", count: 2 },
+        { action: "key.revoked", count: 1 },
+      ],
+      actors: [{ actor: "ana", count: 3 }],
+    };
+    expect(auditSummarySchema.parse(summary)).toEqual(summary);
+    const empty = { total: 0, firstAt: null, lastAt: null, actions: [], actors: [] };
+    expect(auditSummarySchema.parse(empty)).toEqual(empty);
+  });
+
+  it("rejects counts that cannot occur", () => {
+    const base = { total: 1, firstAt: null, lastAt: null, actions: [], actors: [] };
+    expect(auditSummarySchema.safeParse({ ...base, total: -1 }).success).toBe(false);
+    expect(
+      auditSummarySchema.safeParse({ ...base, actions: [{ action: "key.created", count: 0 }] })
+        .success,
+    ).toBe(false);
+    expect(auditSummarySchema.safeParse({ ...base, firstAt: "2026-10-01" }).success).toBe(false);
   });
 });

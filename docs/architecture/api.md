@@ -1061,6 +1061,32 @@ as JSON), following the cursors server-side up to 10,000 entries; `x-shadow-trun
 says the cap was hit. CLI: `shadow audit --csv [--out <file>]`; the Audit page has a Download
 CSV link that keeps the current filters.
 
+### `GET /api/v1/audit/summary?traceId=&action=&actor=&targetType=&targetId=&from=&to=`
+
+Counts the entries the same filters would list, without returning them:
+
+```json
+{
+  "total": 5,
+  "firstAt": "2026-10-01T10:00:00.000Z",
+  "lastAt": "2026-10-01T13:00:00.000Z",
+  "actions": [
+    { "action": "collection.created", "count": 2 },
+    { "action": "alert.created", "count": 1 }
+  ],
+  "actors": [
+    { "actor": "ana", "count": 3 },
+    { "actor": "ben", "count": 2 }
+  ]
+}
+```
+
+`actions` holds every action that occurs and `actors` the 50 busiest actors, both most frequent
+first with ties by name; `firstAt` and `lastAt` are when the oldest and newest matching entries
+were recorded (`null` when nothing matches). `total` counts every match, including entries by
+actors beyond the 50. Paging parameters and `format` are ignored; `400` when `from` is after
+`to`.
+
 ## Shared saved views
 
 Named trace-explorer filter sets stored by the API, so everyone using the same deployment sees
