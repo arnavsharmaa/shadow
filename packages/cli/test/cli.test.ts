@@ -2222,6 +2222,63 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["audit", "--from", "last tuesday"])).toBe(2);
   });
 
+  it("counts the audit log by action and by actor with --summary", async () => {
+    const summary = {
+      total: 3,
+      firstAt: "2026-10-01T10:00:00.000Z",
+      lastAt: "2026-10-01T12:00:00.000Z",
+      actions: [
+        { action: "key.created", count: 2 },
+        { action: "key.revoked", count: 1 },
+      ],
+      actors: [{ actor: "ana", count: 3 }],
+    };
+    const api = fakeApi({ "GET /api/v1/audit/summary": () => ({ body: summary }) });
+    expect(await runWith(api, ["audit", "--summary", "--action", "key.*", "--by", "ana"])).toBe(0);
+    const url = new URL(api.captured.calls[0]?.url ?? "");
+    expect(url.pathname).toBe("/api/v1/audit/summary");
+    // The filters go along; the row limit of the listing does not.
+    expect(Object.fromEntries(url.searchParams)).toEqual({ action: "key.*", actor: "ana" });
+    const text = api.captured.out.join("\n");
+    expect(text).toContain(
+      "3 audit entries from 2026-10-01T10:00:00.000Z to 2026-10-01T12:00:00.000Z",
+    );
+    expect(text).toMatch(/ACTION\s+COUNT/);
+    expect(text).toMatch(/key\.created\s+2/);
+    expect(text).toMatch(/key\.revoked\s+1/);
+    expect(text).toMatch(/ACTOR\s+COUNT/);
+    expect(text).toMatch(/ana\s+3/);
+
+    expect(await runWith(api, ["audit", "--summary", "--json"])).toBe(0);
+    expect(JSON.parse(api.captured.out.at(-1) ?? "{}")).toEqual(summary);
+
+    const one = fakeApi({
+      "GET /api/v1/audit/summary": () => ({
+        body: {
+          total: 1,
+          firstAt: "2026-10-01T10:00:00.000Z",
+          lastAt: "2026-10-01T10:00:00.000Z",
+          actions: [{ action: "key.created", count: 1 }],
+          actors: [{ actor: "ana", count: 1 }],
+        },
+      }),
+    });
+    expect(await runWith(one, ["audit", "--summary"])).toBe(0);
+    expect(one.captured.out[0]).toMatch(/^1 audit entry from /);
+
+    const empty = fakeApi({
+      "GET /api/v1/audit/summary": () => ({
+        body: { total: 0, firstAt: null, lastAt: null, actions: [], actors: [] },
+      }),
+    });
+    expect(await runWith(empty, ["audit", "--summary"])).toBe(0);
+    expect(empty.captured.out).toEqual(["no audit entries"]);
+
+    // A summary is not an export.
+    expect(await runWith(api, ["audit", "--summary", "--csv"])).toBe(2);
+    expect(await runWith(api, ["audit", "--summary", "--out", "audit.csv"])).toBe(2);
+  });
+
   it("exports the audit log as CSV to stdout or a file", async () => {
     const csv =
       'at,actor,action,targetType,targetId,traceId,requestId,details\r\n2026-10-04T09:00:00.000Z,arnav,fork.created,branch,br_1,trc_1,,"{""name"":""x""}"\r\n';

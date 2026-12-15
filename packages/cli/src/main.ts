@@ -12,6 +12,7 @@ import type {
   ApiKey,
   Artifact,
   AuditEntry,
+  AuditSummary,
   BatchJob,
   TraceShare,
   Branch,
@@ -3465,7 +3466,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .command("audit")
     .description("show the audit log: who forked, replayed, deleted, pruned or imported what")
     .option("--trace <traceId>", "only entries about this trace")
-    .option("--action <action>", "e.g. trace.deleted, fork.created, replay.run, traces.pruned")
+    .option("--action <action>", "one action such as trace.deleted, or a group such as 'key.*'")
     .option("--by <actor>", "only entries by this actor")
     .option("--target-type <type>", "only entries about this kind of resource, e.g. collection")
     .option("--target <id>", "only entries about the resource with this id")
@@ -3475,6 +3476,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .option("--json", "print JSON instead of a table")
     .option("--csv", "export every matching entry as CSV (newest first, up to 10,000)")
     .option("-o, --out <file>", "write the CSV to a file instead of stdout")
+    .option("--summary", "count the matching entries by action and by actor instead of listing")
     .action(
       async (opts: {
         trace?: string;
@@ -3488,6 +3490,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         json?: boolean;
         csv?: boolean;
         out?: string;
+        summary?: boolean;
       }) => {
         const filters = {
           traceId: opts.trace,
@@ -3498,6 +3501,32 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           from: opts.from,
           to: opts.to,
         };
+        if (opts.summary) {
+          if (opts.csv || opts.out) {
+            throw new CliError("--summary and --csv cannot be combined", EXIT.usage);
+          }
+          const summary = await client().get<AuditSummary>("/api/v1/audit/summary", filters);
+          if (opts.json) return json(summary);
+          if (summary.total === 0) return out("no audit entries");
+          out(
+            `${summary.total} audit entr${summary.total === 1 ? "y" : "ies"} from ${summary.firstAt ?? "-"} to ${summary.lastAt ?? "-"}`,
+          );
+          out("");
+          out(
+            table(
+              ["ACTION", "COUNT"],
+              summary.actions.map((row) => [row.action, String(row.count)]),
+            ),
+          );
+          out("");
+          out(
+            table(
+              ["ACTOR", "COUNT"],
+              summary.actors.map((row) => [row.actor, String(row.count)]),
+            ),
+          );
+          return;
+        }
         if (opts.csv || opts.out) {
           const { bytes, headers } = await client().download(
             "/api/v1/audit",

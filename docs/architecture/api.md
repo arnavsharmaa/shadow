@@ -1085,7 +1085,9 @@ Counts the entries the same filters would list, without returning them:
 first with ties by name; `firstAt` and `lastAt` are when the oldest and newest matching entries
 were recorded (`null` when nothing matches). `total` counts every match, including entries by
 actors beyond the 50. Paging parameters and `format` are ignored; `400` when `from` is after
-`to`.
+`to`. CLI: `shadow audit --summary` with the filters of `shadow audit` prints the total, the
+time span and both tables (`--json` for the answer as it is); quote a group in the shell, as in
+`shadow audit --summary --action 'key.*'`.
 
 ## Shared saved views
 

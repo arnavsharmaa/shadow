@@ -254,6 +254,7 @@ shadow collections create incident-42 trc_demo_refund_violation --description "r
 shadow traces list --collection incident-42
 shadow audit --trace trc_demo_refund_violation
 shadow audit --target-type collection --from 7d     # what happened to collections this week
+shadow audit --summary --action 'key.*' --from 30d  # who created, rotated and revoked keys this month
 shadow traces share trc_demo_refund_violation --expires 2d --note "for the payments team"
 shadow shares --state active                        # every link that is open right now
 shadow traces unshare trc_demo_refund_violation --all   # close a trace to everyone with a link

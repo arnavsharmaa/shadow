@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow audit --summary` counts the matching audit entries by action and by actor instead of
+  listing them, with the same filters as `shadow audit` (including groups such as
+  `--action 'key.*'`).
 - `GET /audit/summary` counts the audit entries a filter matches by action and by actor, with
   the total and the time they span, to see who did what without paging through the log.
 - `GET /audit` takes a group of actions as `action=key.*` (a trailing `.*`): every action that
