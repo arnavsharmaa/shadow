@@ -172,3 +172,44 @@ describe("audit log target filters", () => {
     expect(lines[1]).toContain(`,alert.created,alert,${rule},`);
   });
 });
+
+describe("audit log action groups", () => {
+  it("takes a trailing .* for every action of a group", async () => {
+    expect(await actions("action=collection.*")).toEqual([
+      "collection.created",
+      "collection.deleted",
+      "collection.updated",
+      "collection.created",
+    ]);
+    expect(await actions("action=alert.*")).toEqual(["alert.created"]);
+    expect(await actions("action=key.*")).toEqual([]);
+    // One action still means exactly that action.
+    expect(await actions("action=collection.created")).toEqual([
+      "collection.created",
+      "collection.created",
+    ]);
+    // A group ends at the dot, and nothing else in it is a pattern.
+    expect(await actions("action=coll.*")).toEqual([]);
+    expect(await actions("action=collection*")).toEqual([]);
+    expect(await actions("action=%25.*")).toEqual([]);
+    expect(await actions("action=_ollection.*")).toEqual([]);
+  });
+
+  it("combines a group with the other filters, paging and the CSV export", async () => {
+    expect(await actions("action=collection.*&from=2026-10-01T11:30:00.000Z")).toEqual([
+      "collection.created",
+      "collection.deleted",
+    ]);
+    expect(await actions("action=collection.*&targetType=alert")).toEqual([]);
+    const first = await page("action=collection.*&limit=3");
+    expect(first.items).toHaveLength(3);
+    const second = await page(`action=collection.*&limit=3&cursor=${first.nextCursor ?? ""}`);
+    expect(second.items.map((entry) => entry.action)).toEqual(["collection.created"]);
+    expect(second.nextCursor).toBeNull();
+
+    const csv = await t.app.inject({ url: "/api/v1/audit?format=csv&action=alert.*" });
+    const lines = csv.body.split("\r\n").filter((line) => line.length > 0);
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain(",alert.created,alert,");
+  });
+});

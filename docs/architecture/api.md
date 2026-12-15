@@ -1035,7 +1035,9 @@ decisions rather than traffic. Entries outlive the traces they mention.
 `{ items: [AuditEntry], nextCursor }`, newest first (`limit` 1 to 500, default 100), where an
 `AuditEntry` is `{ id, at, actor, action, targetType, targetId, traceId, details, requestId }`.
 `details` holds what changed (for example a fork's overrides, a rename, a prune's cutoff and up
-to 100 deleted trace ids) and passes through server-side redaction. `targetType` keeps the
+to 100 deleted trace ids) and passes through server-side redaction. `action` is one action
+(`key.revoked`) or, with a trailing `.*`, every action of a group (`key.*`, `share.*`,
+`alert.*`, `collection.*`). `targetType` keeps the
 entries about one kind of resource (`trace`, `branch`, `comparison`, `artifact`, `job`, `view`,
 `alert`, `collection`, `webhook` or `key`) and `targetId` those about one resource, which is how
 to read the history of a collection, an alert rule or an API key. `from` and `to` (ISO

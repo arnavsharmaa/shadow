@@ -1,6 +1,6 @@
 import { toJson } from "@shadow/core";
 import type { AuditAction, AuditEntry, AuditListQuery, JsonObject } from "@shadow/schemas";
-import { and, desc, eq, gte, lt, lte, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte, sql, type SQL } from "drizzle-orm";
 import { auditLog } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
@@ -93,16 +93,23 @@ export async function pruneAudit(ctx: ServiceContext, before: string): Promise<n
   return rows.length;
 }
 
-/** Newest first, keyset-paginated on the insertion sequence. */
-export async function listAudit(
-  ctx: ServiceContext,
-  query: AuditListQuery,
-): Promise<{ items: AuditEntry[]; nextCursor: string | null }> {
+/** What a request can narrow the log by, apart from paging. */
+type AuditFilter = Pick<
+  AuditListQuery,
+  "traceId" | "action" | "actor" | "targetType" | "targetId" | "from" | "to"
+>;
+
+/** The conditions a filter stands for; `400` when its range is inverted. */
+function auditFilters(query: AuditFilter): SQL[] {
   const filters: SQL[] = [];
-  const after = decodeCursor(query.cursor);
-  if (after !== null) filters.push(lt(auditLog.seq, after));
   if (query.traceId) filters.push(eq(auditLog.traceId, query.traceId));
-  if (query.action) filters.push(eq(auditLog.action, query.action));
+  if (query.action?.endsWith(".*")) {
+    // `key.*` is every action of the group: the ones that start with `key.`.
+    const prefix = query.action.slice(0, -1);
+    filters.push(sql`starts_with(${auditLog.action}, ${prefix})`);
+  } else if (query.action) {
+    filters.push(eq(auditLog.action, query.action));
+  }
   if (query.actor) filters.push(eq(auditLog.actor, query.actor));
   if (query.targetType) filters.push(eq(auditLog.targetType, query.targetType));
   if (query.targetId) filters.push(eq(auditLog.targetId, query.targetId));
@@ -111,6 +118,18 @@ export async function listAudit(
   }
   if (query.from) filters.push(gte(auditLog.at, query.from));
   if (query.to) filters.push(lte(auditLog.at, query.to));
+  return filters;
+}
+
+/** Newest first, keyset-paginated on the insertion sequence. */
+export async function listAudit(
+  ctx: ServiceContext,
+  query: AuditListQuery,
+): Promise<{ items: AuditEntry[]; nextCursor: string | null }> {
+  const filters: SQL[] = [];
+  const after = decodeCursor(query.cursor);
+  if (after !== null) filters.push(lt(auditLog.seq, after));
+  filters.push(...auditFilters(query));
   const rows = await ctx.handle.db
     .select()
     .from(auditLog)

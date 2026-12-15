@@ -668,6 +668,7 @@ export type ShareListQuery = z.infer<typeof shareListQuerySchema>;
 
 export const auditListQuerySchema = cursorPageQuerySchema.extend({
   traceId: idSchema.optional(),
+  /** One action such as `key.revoked`, or a group with a trailing `.*` such as `key.*`. */
   action: z.string().max(64).optional(),
   actor: z.string().max(128).optional(),
   /** Only entries about this kind of resource, e.g. `collection`, `alert` or `key`. */

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /audit` takes a group of actions as `action=key.*` (a trailing `.*`): every action that
+  starts with `key.`, such as created, rotated and revoked keys in one listing or CSV.
 - The Agents page has a Download CSV link that saves the per-agent statistics for the range
   and project on screen.
 - The key list on the Settings page narrows to the working keys that expire within 7, 30 or 90
