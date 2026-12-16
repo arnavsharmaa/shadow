@@ -4,6 +4,7 @@ import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
 import { comparisons, forks } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
+import { decodeRowCursor, encodeRowCursor } from "./cursors.js";
 import { getBranchRow, loadEffectiveEvents } from "./events.js";
 import { iso, toBranch, toComparison, toFork } from "./mappers.js";
 
@@ -60,37 +61,13 @@ export async function getComparison(
   return toComparison(row);
 }
 
-interface ComparisonCursor {
-  createdAt: string;
-  id: string;
-}
-
-function encodeComparisonCursor(cursor: ComparisonCursor): string {
-  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
-}
-
-function decodeComparisonCursor(raw: string | undefined): ComparisonCursor | null {
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(
-      Buffer.from(raw, "base64url").toString("utf8"),
-    ) as Partial<ComparisonCursor>;
-    if (typeof parsed.createdAt === "string" && typeof parsed.id === "string") {
-      return { createdAt: parsed.createdAt, id: parsed.id };
-    }
-  } catch {
-    // fall through
-  }
-  throw ApiError.badRequest("invalid cursor");
-}
-
 /** Newest first, keyset-paginated on (createdAt, id). */
 export async function listComparisons(
   ctx: ServiceContext,
   query: Omit<ComparisonListQuery, "format">,
 ): Promise<{ items: Comparison[]; nextCursor: string | null }> {
   const filters: SQL[] = [];
-  const after = decodeComparisonCursor(query.cursor);
+  const after = decodeRowCursor(query.cursor);
   if (after) {
     filters.push(
       or(
@@ -130,7 +107,7 @@ export async function listComparisons(
     items: page.map(toComparison),
     nextCursor:
       rows.length > query.limit && last
-        ? encodeComparisonCursor({ createdAt: iso(last.createdAt), id: last.id })
+        ? encodeRowCursor({ createdAt: iso(last.createdAt), id: last.id })
         : null,
   };
 }

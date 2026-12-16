@@ -11,6 +11,7 @@ import { and, asc, desc, eq, gte, lt, lte, max, min, sql, type SQL } from "drizz
 import { auditLog } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
+import { MAX_INTEGER } from "./cursors.js";
 import { iso, isoOrNull } from "./mappers.js";
 
 export interface AuditInput {
@@ -68,7 +69,8 @@ function decodeCursor(raw: string | undefined): number | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { s?: unknown };
-    if (typeof parsed.s === "number" && Number.isSafeInteger(parsed.s)) return parsed.s;
+    const { s } = parsed;
+    if (typeof s === "number" && Number.isInteger(s) && s >= 0 && s <= MAX_INTEGER) return s;
   } catch {
     // fall through
   }

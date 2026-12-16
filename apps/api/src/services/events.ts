@@ -24,6 +24,7 @@ import { agents, branches, events, projects, stateSnapshots, traces } from "../d
 import { ApiError } from "../errors.js";
 import { applyPricing, missingOpeners } from "../pricing.js";
 import { chunk, decodeCursor, encodeCursor, type ServiceContext } from "./context.js";
+import { MAX_INTEGER } from "./cursors.js";
 import {
   iso,
   toBranch,
@@ -181,7 +182,10 @@ export async function pageEvents(ctx: ServiceContext, traceId: string, query: Ev
   } catch {
     throw ApiError.badRequest("invalid cursor");
   }
-  if (query.afterSequence !== undefined) after = Math.max(after, query.afterSequence);
+  if (query.afterSequence !== undefined) {
+    // No event lies beyond the largest sequence the column can hold.
+    after = Math.max(after, Math.min(query.afterSequence, MAX_INTEGER));
+  }
   const conditions: SQL[] = [
     query.inherited ? lineageCondition(chain) : eq(events.branchId, branchId),
   ];

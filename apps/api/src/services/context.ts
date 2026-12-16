@@ -10,6 +10,7 @@ import {
 import type { Logger } from "pino";
 import type { DatabaseHandle } from "../db/client.js";
 import { ShadowMetrics } from "../metrics/registry.js";
+import { MAX_INTEGER } from "./cursors.js";
 import { noopWebhook, type Webhook } from "../notify/webhook.js";
 import type { FileExporter } from "../export/file.js";
 import type { S3Exporter } from "../export/s3.js";
@@ -111,7 +112,9 @@ export function decodeCursor(cursor: string | undefined): number {
   if (!cursor) return -1;
   try {
     const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { s?: unknown };
-    if (typeof parsed.s === "number" && Number.isInteger(parsed.s)) return parsed.s;
+    if (typeof parsed.s === "number" && Number.isInteger(parsed.s) && parsed.s <= MAX_INTEGER) {
+      return parsed.s;
+    }
   } catch {
     // fall through
   }

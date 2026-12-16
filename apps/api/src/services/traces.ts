@@ -153,7 +153,7 @@ function sortColumn(sort: TraceListQuery["sort"]) {
 function decodeOffset(cursor: string | undefined): number {
   if (!cursor) return 0;
   const n = Number.parseInt(Buffer.from(cursor, "base64url").toString("utf8"), 10);
-  if (!Number.isInteger(n) || n < 0) throw ApiError.badRequest("invalid cursor");
+  if (!Number.isSafeInteger(n) || n < 0) throw ApiError.badRequest("invalid cursor");
   return n;
 }
 

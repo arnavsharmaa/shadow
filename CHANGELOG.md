@@ -749,6 +749,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A malformed `cursor` on `GET /comparisons`, `/audit`, `/traces` and a trace's events answers
+  `400 invalid cursor` instead of a `500` from the database, and an `afterSequence` beyond the
+  largest sequence answers an empty page.
 - `shadow alerts history --rule` asks the API for that rule's entries instead of filtering the
   newest entries of all rules, so a quiet rule's transitions are no longer pushed out of
   `--limit` by a noisy one, and a renamed rule keeps its earlier history.
