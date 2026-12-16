@@ -44,8 +44,8 @@ Two paginated shapes exist:
 - **Trace listing**: `{ items: TraceSummary[], nextCursor: string | null, total: number }`.
   The cursor encodes an offset; `limit` is 1–200, default 50.
 
-`GET /comparisons` and `GET /audit` use the first shape with a cursor that encodes the last
-returned row, newest first.
+`GET /comparisons`, `GET /audit` and `GET /shares` use the first shape with a cursor that
+encodes the last returned row, newest first.
 
 ### Errors
 
@@ -987,10 +987,11 @@ expiresAt, revokedAt, accessCount, lastAccessedAt }`.
 
 `{ items: [TraceShare] }`, newest first, without tokens.
 
-### `GET /api/v1/shares?state=&limit=`
+### `GET /api/v1/shares?state=&cursor=&limit=`
 
-`{ items: [TraceShare] }` across traces, newest first (`limit` 1 to 500, default 100), without
-tokens: the way to see what is open to people who hold no API token. `state=active` keeps the
+`{ items: [TraceShare], nextCursor }` across traces, newest first (`limit` 1 to 500, default
+100), without tokens: the way to see what is open to people who hold no API token. Pass
+`nextCursor` back as `cursor` for the next page; `null` is the last one. `state=active` keeps the
 links that still work, `expired` the ones past `expiresAt` and `revoked` the ones that were
 revoked. Keys pinned to a project are refused (`403`); they list the links of their own traces
 with the route above. CLI: `shadow shares [--state active|expired|revoked] [--limit <n>]`.

@@ -44,7 +44,7 @@ export const shareRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     "/shares",
     { schema: { tags: ["sharing"], querystring: shareListQuerySchema } },
-    async (request) => ({ items: await listAllShares(app.services, request.query) }),
+    async (request) => listAllShares(app.services, request.query),
   );
 
   /** Close a trace to everyone who holds a link: revokes each link that still works. */

@@ -329,6 +329,8 @@ describe("shareListQuerySchema", () => {
       limit: 500,
     });
     expect(shareListQuerySchema.parse({ state: "revoked" }).state).toBe("revoked");
+    expect(shareListQuerySchema.parse({ cursor: "abc" })).toEqual({ cursor: "abc", limit: 100 });
+    expect(shareListQuerySchema.safeParse({ cursor: "x".repeat(513) }).success).toBe(false);
     expect(shareListQuerySchema.safeParse({ state: "stale" }).success).toBe(false);
     expect(shareListQuerySchema.safeParse({ limit: 0 }).success).toBe(false);
     expect(shareListQuerySchema.safeParse({ limit: 501 }).success).toBe(false);

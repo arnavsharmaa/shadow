@@ -2109,7 +2109,8 @@ describe("shadow cli", () => {
       link("shr_2", "trc_1", { revokedAt: "2026-09-29T09:00:00.000Z" }),
       link("shr_1", "trc_1", { expiresAt: "2026-09-29T09:00:00.000Z" }),
     ];
-    const api = fakeApi({ "GET /api/v1/shares": () => ({ body: { items } }) });
+    let nextCursor: string | null = null;
+    const api = fakeApi({ "GET /api/v1/shares": () => ({ body: { items, nextCursor } }) });
     const lastParams = () =>
       Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
     expect(await runWith(api, ["shares"])).toBe(0);
@@ -2123,14 +2124,19 @@ describe("shadow cli", () => {
     expect(text).not.toContain("raise --limit");
     expect(text).toContain("shadow traces unshare <traceId> <shareId> (or --all for a trace)");
 
-    // The state filter travels, and a full page says older links may exist.
+    // The state filter travels. A page that is exactly full is not taken for a cut one.
     api.captured.out.length = 0;
     expect(await runWith(api, ["shares", "--state", "active", "--limit", "3"])).toBe(0);
     expect(lastParams()).toEqual({ state: "active", limit: "3" });
-    expect(api.captured.out.join("\n")).toContain("(older ones may exist; raise --limit)");
+    expect(api.captured.out.join("\n")).not.toContain("raise --limit");
+    nextCursor = "abc";
+    expect(await runWith(api, ["shares", "--limit", "3"])).toBe(0);
+    expect(api.captured.out.join("\n")).toContain("(older ones exist; raise --limit)");
     expect(await runWith(api, ["shares", "--state", "stale"])).toBe(2);
 
-    const none = fakeApi({ "GET /api/v1/shares": () => ({ body: { items: [] } }) });
+    const none = fakeApi({
+      "GET /api/v1/shares": () => ({ body: { items: [], nextCursor: null } }),
+    });
     expect(await runWith(none, ["shares", "--state", "revoked"])).toBe(0);
     expect(none.captured.out.join("\n")).toBe("no share links");
   });

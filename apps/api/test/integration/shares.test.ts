@@ -21,10 +21,13 @@ interface Created {
   path: string;
 }
 
-async function share(payload: Record<string, unknown> = {}): Promise<Created> {
+async function share(
+  payload: Record<string, unknown> = {},
+  traceId = scenario.traceId,
+): Promise<Created> {
   const response = await t.app.inject({
     method: "POST",
-    url: `/api/v1/traces/${scenario.traceId}/shares`,
+    url: `/api/v1/traces/${traceId}/shares`,
     headers: { ...auth, "x-shadow-actor": "arnav" },
     payload,
   });
@@ -213,6 +216,48 @@ describe("share links across traces", () => {
     // Links die with their trace.
     await t.app.inject({ method: "DELETE", url: `/api/v1/traces/${right}`, headers: auth });
     expect(await ids("")).toEqual([revoked, short]);
+  });
+});
+
+describe("paging through share links", () => {
+  it("follows the cursor over every link once, also where links share an instant", async () => {
+    const { traceId } = await ingestRefundScenario(t, "trc_paged", { headers: auth });
+    const created: string[] = [];
+    // Five links, the middle three at the same instant.
+    for (const step of [0, 1000, 0, 0, 1000]) {
+      clock.advance(step);
+      created.push((await share({}, traceId)).share.id);
+    }
+    const page = async (query: string) => {
+      const response = await t.app.inject({ url: `/api/v1/shares?${query}`, headers: auth });
+      expect(response.statusCode, response.body).toBe(200);
+      return json<{ items: TraceShare[]; nextCursor: string | null }>(response);
+    };
+    const all = await page("limit=500");
+    expect(all.nextCursor).toBeNull();
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const next: { items: TraceShare[]; nextCursor: string | null } = await page(
+        `limit=2${cursor ? `&cursor=${cursor}` : ""}`,
+      );
+      expect(next.items.length).toBeLessThanOrEqual(2);
+      seen.push(...next.items.map((s) => s.id));
+      cursor = next.nextCursor;
+    } while (cursor);
+    expect(seen).toEqual(all.items.map((s) => s.id));
+    expect(new Set(seen.slice(0, 5))).toEqual(new Set(created));
+
+    // A page that ends on the last link has no next one, and the state filter pages too.
+    expect((await page(`limit=${all.items.length}`)).nextCursor).toBeNull();
+    const first = await page("state=active&limit=1");
+    const second = await page(`state=active&limit=1&cursor=${first.nextCursor ?? ""}`);
+    expect(first.items[0]?.id).toBe(created[4]);
+    expect(created.slice(1, 4)).toContain(second.items[0]?.id);
+
+    const bad = await t.app.inject({ url: "/api/v1/shares?cursor=nonsense", headers: auth });
+    expect(bad.statusCode).toBe(400);
   });
 });
 

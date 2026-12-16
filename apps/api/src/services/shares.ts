@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { CreateShareBody, ShareListQuery, TraceExport, TraceShare } from "@shadow/schemas";
-import { and, desc, eq, gt, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm";
 import { traceShares } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
+import { decodeRowCursor, encodeRowCursor } from "./cursors.js";
 import { iso } from "./mappers.js";
 import { getTraceRow } from "./traces.js";
 import { exportTrace } from "./transfer.js";
@@ -66,14 +67,24 @@ export async function listShares(ctx: ServiceContext, traceId: string): Promise<
 
 /**
  * Share links across traces, newest first, without tokens: which links exist, and with
- * `state` which of them still work, ran out or were revoked.
+ * `state` which of them still work, ran out or were revoked. Keyset-paginated on
+ * (createdAt, id).
  */
 export async function listAllShares(
   ctx: ServiceContext,
   query: ShareListQuery,
-): Promise<TraceShare[]> {
+): Promise<{ items: TraceShare[]; nextCursor: string | null }> {
   const now = iso(new Date(ctx.clock.now()));
   const filters: SQL[] = [];
+  const after = decodeRowCursor(query.cursor);
+  if (after) {
+    filters.push(
+      or(
+        lt(traceShares.createdAt, after.createdAt),
+        and(eq(traceShares.createdAt, after.createdAt), lt(traceShares.id, after.id)),
+      ) as SQL,
+    );
+  }
   if (query.state === "revoked") filters.push(isNotNull(traceShares.revokedAt));
   if (query.state === "active") {
     filters.push(isNull(traceShares.revokedAt), gt(traceShares.expiresAt, now));
@@ -86,8 +97,16 @@ export async function listAllShares(
     .from(traceShares)
     .where(filters.length > 0 ? and(...filters) : undefined)
     .orderBy(desc(traceShares.createdAt), desc(traceShares.id))
-    .limit(query.limit);
-  return rows.map(toShare);
+    .limit(query.limit + 1);
+  const items = rows.slice(0, query.limit).map(toShare);
+  const last = items[items.length - 1];
+  return {
+    items,
+    nextCursor:
+      rows.length > query.limit && last
+        ? encodeRowCursor({ createdAt: last.createdAt, id: last.id })
+        : null,
+  };
 }
 
 /**

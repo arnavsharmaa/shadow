@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /shares` is paginated: it answers a `nextCursor` and takes it back as `cursor`, so links
+  beyond the newest 500 can be reached. `shadow shares` now says that older links exist only
+  when they do, instead of whenever the page was full.
 - `shadow audit --summary` counts the matching audit entries by action and by actor instead of
   listing them, with the same filters as `shadow audit` (including groups such as
   `--action 'key.*'`).

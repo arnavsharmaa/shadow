@@ -660,7 +660,7 @@ export const SHARE_STATES = ["active", "expired", "revoked"] as const;
 export type ShareState = (typeof SHARE_STATES)[number];
 
 /** Share links across traces: all of them, or only those in one state. */
-export const shareListQuerySchema = z.object({
+export const shareListQuerySchema = cursorPageQuerySchema.extend({
   state: z.enum(SHARE_STATES).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });

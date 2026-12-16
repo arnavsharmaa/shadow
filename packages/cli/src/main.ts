@@ -3434,10 +3434,10 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON instead of a table")
     .action(async (opts: { state?: string; limit: number; json?: boolean }) => {
-      const page = await client().get<{ items: TraceShare[] }>("/api/v1/shares", {
-        state: opts.state,
-        limit: opts.limit,
-      });
+      const page = await client().get<{ items: TraceShare[]; nextCursor: string | null }>(
+        "/api/v1/shares",
+        { state: opts.state, limit: opts.limit },
+      );
       if (opts.json) return json(page);
       if (page.items.length === 0) return out("no share links");
       out(
@@ -3455,7 +3455,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       );
       const active = page.items.filter((s) => shareState(s) === "active").length;
       out(
-        `${page.items.length} link(s), ${active} active${page.items.length >= opts.limit ? " (older ones may exist; raise --limit)" : ""}`,
+        `${page.items.length} link(s), ${active} active${page.nextCursor ? " (older ones exist; raise --limit)" : ""}`,
       );
       if (active > 0) {
         out("revoke one with: shadow traces unshare <traceId> <shareId> (or --all for a trace)");
