@@ -662,6 +662,11 @@ export type ShareState = (typeof SHARE_STATES)[number];
 /** Share links across traces: all of them, or only those in one state. */
 export const shareListQuerySchema = cursorPageQuerySchema.extend({
   state: z.enum(SHARE_STATES).optional(),
+  /** `true` keeps the links somebody opened at least once, `false` the ones nobody did. */
+  opened: z
+    .union([z.boolean(), z.enum(["true", "false"])])
+    .transform((v) => v === true || v === "true")
+    .optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 export type ShareListQuery = z.infer<typeof shareListQuerySchema>;

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /shares` takes `opened=true|false`, and `shadow shares` takes `--opened` and `--unopened`,
+  to tell the share links somebody used from the ones nobody ever opened.
 - `GET /shares` is paginated: it answers a `nextCursor` and takes it back as `cursor`, so links
   beyond the newest 500 can be reached. `shadow shares` now says that older links exist only
   when they do, instead of whenever the page was full.

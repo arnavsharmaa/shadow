@@ -3431,12 +3431,21 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     .command("shares")
     .description("list share links across traces, newest first (tokens are never shown again)")
     .option("--state <state>", "only links that are active, expired or revoked", lifecycleState)
+    .option("--opened", "only links somebody opened at least once")
+    .option("--unopened", "only links nobody opened")
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON instead of a table")
-    .action(async (opts: { state?: string; limit: number; json?: boolean }) => {
+    .action(async (opts: ShareListOptions) => {
+      if (opts.opened && opts.unopened) {
+        throw new CliError("--opened and --unopened cannot be combined", EXIT.usage);
+      }
       const page = await client().get<{ items: TraceShare[]; nextCursor: string | null }>(
         "/api/v1/shares",
-        { state: opts.state, limit: opts.limit },
+        {
+          state: opts.state,
+          opened: opts.opened ? "true" : opts.unopened ? "false" : undefined,
+          limit: opts.limit,
+        },
       );
       if (opts.json) return json(page);
       if (page.items.length === 0) return out("no share links");
@@ -4674,6 +4683,14 @@ function keyScope(value: string): string {
   if (value !== "ingest" && value !== "read" && value !== "admin")
     throw new InvalidArgumentError("expected 'ingest', 'read' or 'admin'");
   return value;
+}
+
+interface ShareListOptions {
+  state?: string;
+  opened?: boolean;
+  unopened?: boolean;
+  limit: number;
+  json?: boolean;
 }
 
 /** Commander parser for `--unused` and `--expiring`: whole days, as `30d`, `4w` or a bare number. */

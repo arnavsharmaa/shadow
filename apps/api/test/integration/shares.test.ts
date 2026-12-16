@@ -261,6 +261,47 @@ describe("paging through share links", () => {
   });
 });
 
+describe("share links by use", () => {
+  it("tells the links somebody opened from the ones nobody did", async () => {
+    const traceId = json<Trace>(
+      await t.app.inject({
+        method: "POST",
+        url: "/api/v1/traces",
+        headers: auth,
+        payload: { project: "p", agent: "a", name: "used" },
+      }),
+    ).id;
+    const used = await share({}, traceId);
+    const unused = await share({}, traceId);
+    const closed = await share({}, traceId);
+    for (const link of [used, closed]) {
+      expect((await t.app.inject({ url: link.path })).statusCode).toBe(200);
+    }
+    await t.app.inject({
+      method: "DELETE",
+      url: `/api/v1/traces/${traceId}/shares/${closed.share.id}`,
+      headers: auth,
+    });
+    const get = (query: string) =>
+      t.app.inject({ url: `/api/v1/shares?limit=500&${query}`, headers: auth });
+    const mine = new Set([used, unused, closed].map((link) => link.share.id));
+    const ids = async (query: string) =>
+      json<{ items: TraceShare[] }>(await get(query))
+        .items.map((s) => s.id)
+        .filter((id) => mine.has(id))
+        .sort();
+
+    expect(await ids("opened=true")).toEqual([used.share.id, closed.share.id].sort());
+    expect(await ids("opened=false")).toEqual([unused.share.id]);
+    expect(await ids("")).toHaveLength(3);
+    // With a state: what is open and was never needed, and what was seen before it was closed.
+    expect(await ids("opened=false&state=active")).toEqual([unused.share.id]);
+    expect(await ids("opened=true&state=active")).toEqual([used.share.id]);
+    expect(await ids("opened=true&state=revoked")).toEqual([closed.share.id]);
+    expect((await get("opened=maybe")).statusCode).toBe(400);
+  });
+});
+
 describe("revoking every link of a trace", () => {
   it("revokes the links that still work and leaves the rest as they were", async () => {
     const traceNamed = async (name: string) =>

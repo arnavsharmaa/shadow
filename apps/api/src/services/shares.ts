@@ -67,8 +67,8 @@ export async function listShares(ctx: ServiceContext, traceId: string): Promise<
 
 /**
  * Share links across traces, newest first, without tokens: which links exist, and with
- * `state` which of them still work, ran out or were revoked. Keyset-paginated on
- * (createdAt, id).
+ * `state` which of them still work, ran out or were revoked, and with `opened` which of them
+ * anybody used. Keyset-paginated on (createdAt, id).
  */
 export async function listAllShares(
   ctx: ServiceContext,
@@ -85,6 +85,8 @@ export async function listAllShares(
       ) as SQL,
     );
   }
+  if (query.opened === true) filters.push(gt(traceShares.accessCount, 0));
+  if (query.opened === false) filters.push(eq(traceShares.accessCount, 0));
   if (query.state === "revoked") filters.push(isNotNull(traceShares.revokedAt));
   if (query.state === "active") {
     filters.push(isNull(traceShares.revokedAt), gt(traceShares.expiresAt, now));

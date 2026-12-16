@@ -987,14 +987,16 @@ expiresAt, revokedAt, accessCount, lastAccessedAt }`.
 
 `{ items: [TraceShare] }`, newest first, without tokens.
 
-### `GET /api/v1/shares?state=&cursor=&limit=`
+### `GET /api/v1/shares?state=&opened=&cursor=&limit=`
 
 `{ items: [TraceShare], nextCursor }` across traces, newest first (`limit` 1 to 500, default
 100), without tokens: the way to see what is open to people who hold no API token. Pass
 `nextCursor` back as `cursor` for the next page; `null` is the last one. `state=active` keeps the
 links that still work, `expired` the ones past `expiresAt` and `revoked` the ones that were
-revoked. Keys pinned to a project are refused (`403`); they list the links of their own traces
-with the route above. CLI: `shadow shares [--state active|expired|revoked] [--limit <n>]`.
+revoked. `opened=true` keeps the links somebody opened at least once and `opened=false` the ones
+nobody did, such as open links that can be revoked without anyone missing them. Keys pinned to a
+project are refused (`403`); they list the links of their own traces with the route above. CLI:
+`shadow shares [--state active|expired|revoked] [--opened|--unopened] [--limit <n>]`.
 
 ### `DELETE /api/v1/traces/:traceId/shares/:shareId`
 

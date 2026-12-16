@@ -257,6 +257,7 @@ shadow audit --target-type collection --from 7d     # what happened to collectio
 shadow audit --summary --action 'key.*' --from 30d  # who created, rotated and revoked keys this month
 shadow traces share trc_demo_refund_violation --expires 2d --note "for the payments team"
 shadow shares --state active                        # every link that is open right now
+shadow shares --state active --unopened             # open links nobody has used
 shadow traces unshare trc_demo_refund_violation --all   # close a trace to everyone with a link
 shadow traces import http://localhost:4000/api/v1/shared/shs_…
 shadow compare <baseBranchId> <targetBranchId>

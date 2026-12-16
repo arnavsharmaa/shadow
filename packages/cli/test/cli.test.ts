@@ -2134,6 +2134,13 @@ describe("shadow cli", () => {
     expect(api.captured.out.join("\n")).toContain("(older ones exist; raise --limit)");
     expect(await runWith(api, ["shares", "--state", "stale"])).toBe(2);
 
+    // Links by use: opened at least once, or never.
+    expect(await runWith(api, ["shares", "--unopened", "--state", "active"])).toBe(0);
+    expect(lastParams()).toEqual({ state: "active", opened: "false", limit: "50" });
+    expect(await runWith(api, ["shares", "--opened"])).toBe(0);
+    expect(lastParams()).toEqual({ opened: "true", limit: "50" });
+    expect(await runWith(api, ["shares", "--opened", "--unopened"])).toBe(2);
+
     const none = fakeApi({
       "GET /api/v1/shares": () => ({ body: { items: [], nextCursor: null } }),
     });
