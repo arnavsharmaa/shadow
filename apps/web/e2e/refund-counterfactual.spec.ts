@@ -1326,7 +1326,9 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     expect(csvLines).toHaveLength(5);
 
     await openRefundTrace(page);
-    // Default selection is the first error; "e" and "p" jump, j/k move.
+    // Default selection is the first error; "e" and "p" jump, j/k move. The keys act on the
+    // events, so wait for the selection that shows they have loaded.
+    await expect(page.getByTestId("event-name")).toHaveText("trace.failed");
     await page.keyboard.press("p");
     await expect(page.getByTestId("event-name")).toHaveText("compliance.refund_limit");
     await page.keyboard.press("j");
