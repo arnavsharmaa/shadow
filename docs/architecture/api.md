@@ -234,7 +234,8 @@ deltas can be shown; `daily` is the per-day series across all agents (every day 
 touches, as in the timeseries endpoint); `topAgents` is the five busiest agents of the window,
 as `GET /stats/agents` rows. CLI: `shadow overview [--days 7] [--to] [--project] [--collection]` prints the
 totals next to the previous period's with the change, then the busiest agents. The Overview and
-Agents pages have a Collection filter that applies to everything on them, links included.
+Agents pages have a Collection filter that applies to everything on them, links included, and
+the Overview's Models and Tools tables have CSV links for the period and filters on screen.
 
 ### `GET /api/v1/pricing`
 

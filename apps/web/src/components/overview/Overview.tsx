@@ -64,6 +64,21 @@ function Delta({
   );
 }
 
+/** Downloads the rows of a section as a spreadsheet, at the end of the section's heading. */
+function CsvLink({ href, label, testId }: { href: string; label: string; testId: string }) {
+  return (
+    <a
+      href={href}
+      className="float-right text-[11px] font-normal text-fg-muted hover:text-fg hover:underline"
+      download
+      aria-label={label}
+      data-testid={testId}
+    >
+      CSV
+    </a>
+  );
+}
+
 /** Cross-agent dashboard: totals with deltas, daily volume and failures, busiest agents. */
 export function Overview() {
   const router = useRouter();
@@ -276,6 +291,16 @@ export function Overview() {
                   <Link href="/settings" className="font-normal text-accent hover:underline">
                     prices
                   </Link>
+                  <CsvLink
+                    href={api.modelStatsCsvUrl({
+                      from: data.data.from,
+                      to: data.data.to,
+                      project,
+                      collection,
+                    })}
+                    label="Download the models as CSV"
+                    testId="overview-models-csv"
+                  />
                 </h2>
                 {models.data && models.data.items.length === 0 ? (
                   <p className="px-3 py-2 text-fg-muted">No model calls in this period.</p>
@@ -325,6 +350,16 @@ export function Overview() {
               >
                 <h2 className="border-b border-border px-3 py-2 text-[12px] font-semibold">
                   Tools
+                  <CsvLink
+                    href={api.toolStatsCsvUrl({
+                      from: data.data.from,
+                      to: data.data.to,
+                      project,
+                      collection,
+                    })}
+                    label="Download the tools as CSV"
+                    testId="overview-tools-csv"
+                  />
                 </h2>
                 {tools.data && tools.data.items.length === 0 ? (
                   <p className="px-3 py-2 text-fg-muted">No tool calls in this period.</p>

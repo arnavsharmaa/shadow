@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Models and Tools tables on the Overview page have a CSV link that downloads their rows
+  for the period, project and collection on screen.
 - The Overview and Agents pages narrow to one collection: totals, charts, models, tools, trends
   and the CSV download cover only its traces, and links to the explorer keep the filter.
 - `GET /shares` takes `opened=true|false`, and `shadow shares` takes `--opened` and `--unopened`,

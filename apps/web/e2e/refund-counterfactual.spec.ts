@@ -628,7 +628,10 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     }
   });
 
-  test("the overview page summarises a period with tiles, charts and lists", async ({ page }) => {
+  test("the overview page summarises a period with tiles, charts and lists", async ({
+    page,
+    request,
+  }) => {
     await page.goto("/overview?days=7&to=2026-09-03T00:00:00.000Z");
     const tile = (metric: string) =>
       page.locator(`[data-testid="stat-tile"][data-metric="${metric}"]`);
@@ -649,12 +652,30 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     const toolRow = page.getByTestId("overview-tools").locator("tbody tr").first();
     await expect(toolRow.locator("td").first()).toContainText(/^[a-z_.]+/);
     await expect(toolRow.locator("td").nth(3)).toContainText(/\d/);
+    // Both usage tables download as spreadsheets with the rows on screen.
+    for (const [section, column] of [
+      ["overview-models", "provider"],
+      ["overview-tools", "tool"],
+    ] as const) {
+      const href = await page.getByTestId(`${section}-csv`).getAttribute("href");
+      expect(href).toMatch(/[?&]from=2026-08-27T/);
+      const sheet = await request.get(href ?? "");
+      expect(sheet.status()).toBe(200);
+      expect(sheet.headers()["content-type"]).toContain("text/csv");
+      const lines = (await sheet.text()).trim().split("\r\n");
+      expect(lines[0]?.split(",")[0]).toBe(column);
+      expect(lines.length - 1).toBe(await page.getByTestId(section).locator("tbody tr").count());
+    }
     const failures = page.getByTestId("recent-failures");
     await expect(failures).toContainText("refund-request: defective headphones");
     await failures.getByRole("link", { name: "refund-request: defective headphones" }).click();
     await expect(page.getByTestId("trace-header")).toBeVisible();
     await page.goto("/overview?days=7&to=2026-09-03T00:00:00.000Z&project=support-agent");
     await expect(page.getByTestId("overview-project")).toHaveValue("support-agent");
+    await expect(page.getByTestId("overview-tools-csv")).toHaveAttribute(
+      "href",
+      /project=support-agent/,
+    );
     await expect(tile("traces").getByTestId("tile-value")).not.toHaveText(String(total));
     await page.getByTestId("nav-overview").click();
     await expect(page.getByTestId("overview")).toBeVisible();

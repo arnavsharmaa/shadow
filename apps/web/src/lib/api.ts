@@ -350,6 +350,14 @@ export const api = {
       "GET",
       `/api/v1/stats/models${query(filter)}`,
     ),
+  /** A link that downloads the usage per model as CSV (the browser follows it directly). */
+  modelStatsCsvUrl: (
+    filter: { from?: string; to?: string; project?: string; collection?: string } = {},
+  ) => `${apiBaseUrl()}/api/v1/stats/models${query({ ...filter, format: "csv" })}`,
+  /** A link that downloads the usage per tool as CSV (the browser follows it directly). */
+  toolStatsCsvUrl: (
+    filter: { from?: string; to?: string; project?: string; collection?: string } = {},
+  ) => `${apiBaseUrl()}/api/v1/stats/tools${query({ ...filter, format: "csv" })}`,
   /** Usage per tool, busiest first. */
   toolStats: (
     filter: {
