@@ -2,11 +2,13 @@
 
 import { api, type OverviewTotals } from "@/lib/api";
 import { compact, duration, money, percent, relativeTime } from "@/lib/format";
+import { explorerHref } from "@/lib/links";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AlertsBanner } from "../agents/AlertsBanner";
 import { ColumnChart } from "../charts/ColumnChart";
+import { CollectionSelect } from "../collections/CollectionSelect";
 import { Badge, EmptyState, ErrorState, Skeleton, outcomeTone } from "../ui/primitives";
 
 const RANGES = [7, 14, 30] as const;
@@ -69,30 +71,33 @@ export function Overview() {
   const params = useSearchParams();
   const days = RANGES.find((d) => String(d) === params.get("days")) ?? 14;
   const project = params.get("project") ?? undefined;
+  const collection = params.get("collection") ?? undefined;
   // `to` pins the window's end (ISO time) for looking at a past period; default: now.
   const to = params.get("to") ?? undefined;
   const data = useQuery({
-    queryKey: ["overview", days, project, to],
-    queryFn: () => api.overview({ days, project, to }),
+    queryKey: ["overview", days, project, collection, to],
+    queryFn: () => api.overview({ days, project, collection, to }),
     refetchInterval: to ? false : 60_000,
   });
   const facets = useQuery({ queryKey: ["facets"], queryFn: api.facets });
   const models = useQuery({
-    queryKey: ["overview-models", project, data.data?.from],
-    queryFn: () => api.modelStats({ project, from: data.data?.from, to: data.data?.to }),
+    queryKey: ["overview-models", project, collection, data.data?.from],
+    queryFn: () =>
+      api.modelStats({ project, collection, from: data.data?.from, to: data.data?.to }),
     enabled: data.data !== undefined,
   });
   const tools = useQuery({
-    queryKey: ["overview-tools", project, data.data?.from],
-    queryFn: () => api.toolStats({ project, from: data.data?.from, to: data.data?.to }),
+    queryKey: ["overview-tools", project, collection, data.data?.from],
+    queryFn: () => api.toolStats({ project, collection, from: data.data?.from, to: data.data?.to }),
     enabled: data.data !== undefined,
   });
   const failures = useQuery({
-    queryKey: ["overview-failures", project, data.data?.from],
+    queryKey: ["overview-failures", project, collection, data.data?.from],
     queryFn: () =>
       api.listTraces({
         status: "failed",
         project,
+        collection,
         from: data.data?.from,
         to: data.data?.to,
         limit: 5,
@@ -142,6 +147,11 @@ export function Overview() {
             ))}
           </select>
         </label>
+        <CollectionSelect
+          value={collection}
+          onChange={(name) => setParam("collection", name)}
+          testId="overview-collection"
+        />
         {data.data && (
           <span className="ml-auto text-[11px] text-fg-faint">
             {data.data.totals.agents} agent{data.data.totals.agents === 1 ? "" : "s"} active;
@@ -241,7 +251,7 @@ export function Overview() {
                       <tr key={a.agentId} className="border-t border-border">
                         <td className="px-3 py-1">
                           <Link
-                            href={`/?agent=${encodeURIComponent(a.agentSlug)}`}
+                            href={explorerHref({ agent: a.agentSlug, project, collection })}
                             className="text-accent hover:underline"
                           >
                             {a.agentName}
@@ -333,7 +343,7 @@ export function Overview() {
                         <tr key={t.tool} className="border-t border-border" data-tool={t.tool}>
                           <td className="px-3 py-1">
                             <Link
-                              href={`/?tool=${encodeURIComponent(t.tool)}${project ? `&project=${encodeURIComponent(project)}` : ""}`}
+                              href={explorerHref({ tool: t.tool, project, collection })}
                               className="font-mono text-[11px] hover:underline"
                             >
                               {t.tool}
@@ -351,7 +361,7 @@ export function Overview() {
                           <td className={`px-3 py-1 text-right ${t.errors > 0 ? "text-err" : ""}`}>
                             {t.errors > 0 ? (
                               <Link
-                                href={`/?toolError=${encodeURIComponent(t.tool)}${project ? `&project=${encodeURIComponent(project)}` : ""}`}
+                                href={explorerHref({ toolError: t.tool, project, collection })}
                                 className="hover:underline"
                                 title="The traces in which this tool failed"
                               >
@@ -380,7 +390,7 @@ export function Overview() {
                 <h2 className="border-b border-border px-3 py-2 text-[12px] font-semibold">
                   Recent failures{" "}
                   <Link
-                    href={`/?status=failed${project ? `&project=${encodeURIComponent(project)}` : ""}`}
+                    href={explorerHref({ status: "failed", project, collection })}
                     className="font-normal text-accent hover:underline"
                   >
                     all failed traces

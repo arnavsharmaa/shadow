@@ -190,8 +190,8 @@ constant in the number of events. `format=csv` answers the same rows as a spread
 (`shadow-agent-stats.csv`: one column per field except the internal `agentId`, an empty cell
 where an average is `null`, the header alone when no trace is in range).
 CLI: `shadow agents [--project] [--collection] [--from] [--to] [--csv | --out <file>]`, for example
-`shadow agents --from 7d`. The Agents page has a Download CSV link for the range and project on
-screen.
+`shadow agents --from 7d`. The Agents page has a Download CSV link for the range, project and
+collection on screen.
 
 ### `GET /api/v1/stats/models?from=&to=&project=&agent=&collection=`
 
@@ -233,7 +233,8 @@ agents }`; `previous` is the same for the window of the same length just before 
 deltas can be shown; `daily` is the per-day series across all agents (every day the window
 touches, as in the timeseries endpoint); `topAgents` is the five busiest agents of the window,
 as `GET /stats/agents` rows. CLI: `shadow overview [--days 7] [--to] [--project] [--collection]` prints the
-totals next to the previous period's with the change, then the busiest agents.
+totals next to the previous period's with the change, then the busiest agents. The Overview and
+Agents pages have a Collection filter that applies to everything on them, links included.
 
 ### `GET /api/v1/pricing`
 

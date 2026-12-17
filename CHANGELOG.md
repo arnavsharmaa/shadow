@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Overview and Agents pages narrow to one collection: totals, charts, models, tools, trends
+  and the CSV download cover only its traces, and links to the explorer keep the filter.
 - `GET /shares` takes `opened=true|false`, and `shadow shares` takes `--opened` and `--unopened`,
   to tell the share links somebody used from the ones nobody ever opened.
 - `GET /shares` is paginated: it answers a `nextCursor` and takes it back as `cursor`, so links

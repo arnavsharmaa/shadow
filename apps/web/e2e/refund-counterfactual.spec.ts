@@ -1125,6 +1125,31 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await chip.click();
       await expect(page).toHaveURL(/collection=e2e-collection-/);
 
+      // The Agents and Overview pages narrow to the collection too, and so do their links.
+      await page.goto("/agents");
+      const agents = page.locator('[data-testid="agent-row"]');
+      await expect(agents.nth(1)).toBeVisible();
+      await page.getByTestId("agent-collection").selectOption(name);
+      await expect(page).toHaveURL(/collection=e2e-collection-/);
+      await expect(agents).toHaveCount(1);
+      await expect(agents.first()).toHaveAttribute("data-agent-slug", "refund-agent");
+      await expect(agents.first().locator("td").nth(2)).toHaveText("2");
+      await expect(page.getByTestId("agent-csv")).toHaveAttribute(
+        "href",
+        new RegExp(`collection=${name}`),
+      );
+      await agents.first().getByTestId("agent-link").click();
+      await expect(rows).toHaveCount(2);
+      await page.goto("/overview?days=7&to=2026-09-03T00:00:00.000Z");
+      const busiest = page.getByTestId("top-agents").locator("tbody tr");
+      await expect(busiest.nth(1)).toBeVisible();
+      await page.getByTestId("overview-collection").selectOption(`${name}-all`);
+      await expect(busiest).toHaveCount(1);
+      await expect(busiest.first()).toContainText("Refund Agent");
+      await expect(
+        page.getByTestId("overview-tools").locator("tbody tr").first().getByRole("link").first(),
+      ).toHaveAttribute("href", new RegExp(`collection=${name}-all`));
+
       // The Collections page lists it, shows its traces and manages it.
       await page.getByTestId("nav-collections").click();
       await expect(page.getByTestId("collections")).toBeVisible();

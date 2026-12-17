@@ -8,24 +8,37 @@ import { useState } from "react";
 import { ColumnChart } from "../charts/ColumnChart";
 import { Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
-/** One agent's trend for one metric: a single-series column chart with hover and a table. */
-export function AgentTrend({ agent, onClose }: { agent: AgentStatsRow; onClose: () => void }) {
+/**
+ * One agent's trend for one metric: a single-series column chart with hover and a table.
+ * With a collection, only the agent's traces in it count.
+ */
+export function AgentTrend({
+  agent,
+  collection,
+  onClose,
+}: {
+  agent: AgentStatsRow;
+  collection?: string;
+  onClose: () => void;
+}) {
   const [bucket, setBucket] = useState<"day" | "hour">("day");
   const [metric, setMetric] = useState<TrendMetric>("traces");
   const trend = useQuery({
-    queryKey: ["agent-trend", agent.agentSlug, agent.projectSlug, bucket],
+    queryKey: ["agent-trend", agent.agentSlug, agent.projectSlug, collection, bucket],
     // The window ends at the agent's latest run, so an idle agent still shows its history.
     queryFn: () =>
       api.agentTrend(agent.agentSlug, {
         bucket,
         project: agent.projectSlug,
+        collection,
         to: agent.lastStartedAt ?? undefined,
       }),
   });
   const label = TREND_METRICS.find((m) => m.key === metric)?.label ?? metric;
   const tools = useQuery({
-    queryKey: ["agent-tools", agent.agentSlug, agent.projectSlug],
-    queryFn: () => api.toolStats({ agent: agent.agentSlug, project: agent.projectSlug }),
+    queryKey: ["agent-tools", agent.agentSlug, agent.projectSlug, collection],
+    queryFn: () =>
+      api.toolStats({ agent: agent.agentSlug, project: agent.projectSlug, collection }),
   });
 
   const points = trend.data?.points ?? [];

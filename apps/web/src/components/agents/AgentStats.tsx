@@ -2,10 +2,12 @@
 
 import { api, type AgentStatsRow } from "@/lib/api";
 import { dateTime, duration, money, percent, relativeTime } from "@/lib/format";
+import { explorerHref } from "@/lib/links";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { CollectionSelect } from "../collections/CollectionSelect";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 import { BatchDialog } from "./BatchDialog";
 import { AgentTrend } from "./AgentTrend";
@@ -27,15 +29,17 @@ export function AgentStats() {
   const rangeKey = params.get("range") ?? "all";
   const range = RANGES.find((r) => r.key === rangeKey) ?? (RANGES[3] as (typeof RANGES)[number]);
   const project = params.get("project") ?? undefined;
+  const collection = params.get("collection") ?? undefined;
   const days = range.days;
 
   const stats = useQuery({
-    queryKey: ["agent-stats", range.key, project],
+    queryKey: ["agent-stats", range.key, project, collection],
     // The cutoff is computed when the query runs, not during render.
     queryFn: () =>
       api.agentStats({
         from: days === null ? undefined : new Date(Date.now() - days * 86_400_000).toISOString(),
         project,
+        collection,
       }),
     refetchInterval: 30_000,
   });
@@ -88,11 +92,20 @@ export function AgentStats() {
             ))}
           </select>
         </label>
+        <CollectionSelect
+          value={collection}
+          onChange={(name) => setParam("collection", name)}
+          testId="agent-collection"
+        />
         <span className="ml-auto flex items-center gap-3">
           {stats.data && (
             // The range the rows on screen were computed for, so the file matches the table.
             <a
-              href={api.agentStatsCsvUrl({ from: stats.data.from ?? undefined, project })}
+              href={api.agentStatsCsvUrl({
+                from: stats.data.from ?? undefined,
+                project,
+                collection,
+              })}
               className="inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
               download
               data-testid="agent-csv"
@@ -162,6 +175,7 @@ export function AgentStats() {
                 <AgentRow
                   key={a.agentId}
                   row={a}
+                  collection={collection}
                   onWhatIf={replayable.has(a.agentSlug) ? () => setBatchAgent(a) : undefined}
                   onTrend={() => setTrendAgent(a)}
                 />
@@ -173,6 +187,7 @@ export function AgentStats() {
           <AgentTrend
             key={trendAgent.agentId}
             agent={trendAgent}
+            collection={collection}
             onClose={() => setTrendAgent(null)}
           />
         )}
@@ -196,10 +211,12 @@ export function AgentStats() {
 
 function AgentRow({
   row,
+  collection,
   onWhatIf,
   onTrend,
 }: {
   row: AgentStatsRow;
+  collection: string | undefined;
   onWhatIf?: () => void;
   onTrend: () => void;
 }) {
@@ -212,7 +229,7 @@ function AgentRow({
     >
       <td className="px-3 py-1.5 align-top">
         <Link
-          href={`/?agent=${encodeURIComponent(row.agentSlug)}`}
+          href={explorerHref({ agent: row.agentSlug, collection })}
           className="font-medium text-accent hover:underline"
           data-testid="agent-link"
         >

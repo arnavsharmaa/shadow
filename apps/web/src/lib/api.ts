@@ -334,7 +334,7 @@ export const api = {
     request<SharedView>("POST", "/api/v1/views", body),
   deleteView: (viewId: string) =>
     request<void>("DELETE", `/api/v1/views/${encodeURIComponent(viewId)}`),
-  overview: (filter: { days?: number; project?: string; to?: string } = {}) =>
+  overview: (filter: { days?: number; project?: string; collection?: string; to?: string } = {}) =>
     request<Overview>("GET", `/api/v1/stats/overview${query(filter)}`),
   /** Usage per provider and model, most expensive first. */
   modelStats: (
@@ -364,14 +364,17 @@ export const api = {
       "GET",
       `/api/v1/stats/tools${query(filter)}`,
     ),
-  agentStats: (filter: { from?: string; to?: string; project?: string } = {}) =>
+  agentStats: (
+    filter: { from?: string; to?: string; project?: string; collection?: string } = {},
+  ) =>
     request<{ from: string | null; to: string | null; items: AgentStatsRow[] }>(
       "GET",
       `/api/v1/stats/agents${query(filter)}`,
     ),
   /** A link that downloads the per-agent statistics as CSV (the browser follows it directly). */
-  agentStatsCsvUrl: (filter: { from?: string; to?: string; project?: string } = {}) =>
-    `${apiBaseUrl()}/api/v1/stats/agents${query({ ...filter, format: "csv" })}`,
+  agentStatsCsvUrl: (
+    filter: { from?: string; to?: string; project?: string; collection?: string } = {},
+  ) => `${apiBaseUrl()}/api/v1/stats/agents${query({ ...filter, format: "csv" })}`,
   listTraces: (filters: TraceFilters) =>
     request<TracePage>(
       "GET",
@@ -466,7 +469,13 @@ export const api = {
     request<Comparison>("GET", `/api/v1/comparisons/${encodeURIComponent(comparisonId)}`),
   agentTrend: (
     agent: string,
-    filter: { bucket: "day" | "hour"; project?: string; from?: string; to?: string },
+    filter: {
+      bucket: "day" | "hour";
+      project?: string;
+      collection?: string;
+      from?: string;
+      to?: string;
+    },
   ) =>
     request<{
       agent: string;
