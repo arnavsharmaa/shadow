@@ -2,6 +2,7 @@
 
 import { api, apiBaseUrl } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
+import { shareState } from "@/lib/shares";
 import type { TraceShare } from "@shadow/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -18,11 +19,6 @@ interface Props {
   traceId: string;
   open: boolean;
   onClose: () => void;
-}
-
-function shareState(share: TraceShare, now: number): "active" | "expired" | "revoked" {
-  if (share.revokedAt) return "revoked";
-  return Date.parse(share.expiresAt) <= now ? "expired" : "active";
 }
 
 /**

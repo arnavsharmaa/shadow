@@ -627,6 +627,12 @@ export const api = {
     ),
   shares: (traceId: string) =>
     request<{ items: TraceShare[] }>("GET", `/api/v1/traces/${encodeURIComponent(traceId)}/shares`),
+  /** Share links across traces, newest first; `opened` is `true` or `false`. */
+  allShares: (filter: { state?: string; opened?: string; cursor?: string; limit?: number } = {}) =>
+    request<{ items: TraceShare[]; nextCursor: string | null }>(
+      "GET",
+      `/api/v1/shares${query(filter)}`,
+    ),
   /** Creates a read-only link; the token comes back once and is never stored in clear. */
   createShare: (traceId: string, body: { expiresInHours: number; note?: string }) =>
     request<{ share: TraceShare; token: string; path: string }>(

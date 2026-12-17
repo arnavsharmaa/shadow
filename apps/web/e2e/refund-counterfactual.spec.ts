@@ -329,6 +329,58 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.getByTestId("shared-unavailable")).toBeVisible();
   });
 
+  test("the shares page lists links across traces and revokes them", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const stamp = `e2e-shares-${Date.now()}`;
+    const traceId = "trc_demo_refund_violation";
+    const create = async (note: string) => {
+      const response = await request.post(`${apiUrl}/api/v1/traces/${traceId}/shares`, {
+        data: { expiresInHours: 1, note },
+      });
+      expect(response.status()).toBe(201);
+      return (await response.json()) as { path: string };
+    };
+    const used = await create(`${stamp}-used`);
+    await create(`${stamp}-unused`);
+    expect((await request.get(`${apiUrl}${used.path}`)).status()).toBe(200);
+    try {
+      await page.goto("/");
+      await page.getByTestId("nav-shares").click();
+      await expect(page).toHaveURL(/\/shares$/);
+      const row = (note: string) =>
+        page.locator('[data-testid="shares-row"]', { hasText: `${stamp}-${note}` });
+      await expect(row("used")).toContainText("1×");
+      await expect(row("unused")).toContainText("never");
+      await expect(row("used").getByRole("link")).toHaveAttribute("href", `/traces/${traceId}`);
+
+      await page.getByTestId("shares-opened").selectOption("false");
+      await expect(page).toHaveURL(/opened=false/);
+      await expect(row("used")).toHaveCount(0);
+      await expect(row("unused")).toBeVisible();
+
+      // Revoking asks first; a revoked link leaves the list of active ones.
+      await row("unused").getByTestId("shares-revoke").click();
+      await row("unused").getByRole("button", { name: "Cancel" }).click();
+      await expect(row("unused").getByTestId("shares-row-state")).toHaveText("active");
+      await row("unused").getByTestId("shares-revoke").click();
+      await row("unused").getByTestId("shares-confirm-revoke").click();
+      await expect(row("unused")).toHaveCount(0);
+      await page.getByTestId("shares-state").selectOption("revoked");
+      await expect(page).toHaveURL(/state=revoked/);
+      await expect(row("unused").getByTestId("shares-row-state")).toHaveText("revoked");
+      await expect(row("unused").getByTestId("shares-revoke")).toHaveCount(0);
+      await page.getByTestId("shares-opened").selectOption("");
+      await expect(page).not.toHaveURL(/opened=/);
+      await page.getByTestId("shares-state").selectOption("all");
+      await expect(page).toHaveURL(/state=all/);
+      await expect(row("used").getByTestId("shares-row-state")).toHaveText("active");
+      await expect(row("unused").getByTestId("shares-row-state")).toHaveText("revoked");
+    } finally {
+      await request.delete(`${apiUrl}/api/v1/traces/${traceId}/shares`);
+    }
+    expect((await request.get(`${apiUrl}${used.path}`)).status()).toBe(404);
+  });
+
   test("OTLP-imported traces fork without replay", async ({ page, request }) => {
     const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
     const traceId = "e2e0000000000000000000000000abcd";

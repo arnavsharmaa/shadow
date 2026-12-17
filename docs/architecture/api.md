@@ -998,7 +998,9 @@ links that still work, `expired` the ones past `expiresAt` and `revoked` the one
 revoked. `opened=true` keeps the links somebody opened at least once and `opened=false` the ones
 nobody did, such as open links that can be revoked without anyone missing them. Keys pinned to a
 project are refused (`403`); they list the links of their own traces with the route above. CLI:
-`shadow shares [--state active|expired|revoked] [--opened|--unopened] [--limit <n>]`.
+`shadow shares [--state active|expired|revoked] [--opened|--unopened] [--limit <n>]`. The web
+app's Shares page lists them with the same filters, starting with the active ones, and revokes a
+link after a confirmation.
 
 ### `DELETE /api/v1/traces/:traceId/shares/:shareId`
 

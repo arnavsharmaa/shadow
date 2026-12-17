@@ -94,6 +94,16 @@ export function TopNav() {
           Collections
         </Link>
         <Link
+          href="/shares"
+          className={classNames(
+            "text-[12px] text-fg-muted hover:text-fg",
+            pathname === "/shares" && "text-fg font-medium",
+          )}
+          data-testid="nav-shares"
+        >
+          Shares
+        </Link>
+        <Link
           href="/audit"
           className={classNames(
             "text-[12px] text-fg-muted hover:text-fg",
