@@ -1,6 +1,6 @@
 import type { AuditEntry } from "@shadow/schemas";
 import { describe, expect, it } from "vitest";
-import { dayBounds, describeAudit, targetNoun } from "./audit";
+import { actionGroups, dayBounds, describeAudit, targetNoun } from "./audit";
 
 const entry = (action: string, details: Record<string, unknown>, targetId = "tgt"): AuditEntry =>
   ({
@@ -48,6 +48,20 @@ describe("targetNoun", () => {
     expect(targetNoun("trace")).toBe("trace");
     expect(targetNoun("collection")).toBe("collection");
     expect(targetNoun("toString")).toBe("toString");
+  });
+});
+
+describe("actionGroups", () => {
+  it("names the kinds with several actions, in the order they first appear", () => {
+    expect(
+      actionGroups(["key.created", "fork.created", "view.saved", "key.revoked", "view.deleted"]),
+    ).toEqual(["key.*", "view.*"]);
+  });
+
+  it("keeps kinds apart that only start alike, and skips actions without a kind", () => {
+    expect(actionGroups(["trace.updated", "traces.pruned", "traces.tagged"])).toEqual(["traces.*"]);
+    expect(actionGroups(["ping", "ping", ".hidden", ".hidden"])).toEqual([]);
+    expect(actionGroups([])).toEqual([]);
   });
 });
 

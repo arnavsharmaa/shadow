@@ -773,6 +773,16 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       )) {
         expect(action).toBe("view.saved");
       }
+      // A group covers every action of a kind, in the list and in the download.
+      await page.getByTestId("audit-action").selectOption("view.*");
+      await expect(page).toHaveURL(/action=view\.\*/);
+      await expect(page.getByTestId("audit-csv")).toHaveAttribute("href", /action=view\.\*/);
+      await expect(rows.first()).toContainText(name);
+      for (const action of await rows.evaluateAll((els) =>
+        els.map((e) => e.getAttribute("data-action")),
+      )) {
+        expect(action).toMatch(/^view\./);
+      }
       // A day range keeps today's entries, and drops them when it ends yesterday.
       const { today, yesterday } = await page.evaluate(() => {
         const day = (offset: number) => {

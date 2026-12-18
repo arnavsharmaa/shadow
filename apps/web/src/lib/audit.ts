@@ -65,6 +65,21 @@ export function targetNoun(targetType: string): string {
   return TARGET_NOUNS.get(targetType) ?? targetType;
 }
 
+/**
+ * The groups that hold more than one of the given actions, as the API's `action` filter takes
+ * them (`key.*`), in the order their first action appears.
+ */
+export function actionGroups(actions: readonly string[]): string[] {
+  const sizes = new Map<string, number>();
+  for (const action of actions) {
+    const dot = action.indexOf(".");
+    if (dot <= 0) continue;
+    const kind = action.slice(0, dot);
+    sizes.set(kind, (sizes.get(kind) ?? 0) + 1);
+  }
+  return [...sizes].filter(([, size]) => size > 1).map(([kind]) => `${kind}.*`);
+}
+
 /** One line saying what an audit entry did, from its action and details. */
 export function describeAudit(entry: AuditEntry): string {
   const d = entry.details;

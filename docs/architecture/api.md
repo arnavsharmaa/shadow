@@ -1060,7 +1060,8 @@ treat the log as an operational record, not as proof of identity. CLI: `shadow a
 <traceId>] [--action <action>] [--by <actor>] [--target-type <type>] [--target <id>] [--from
 7d] [--to 1h]`, where `--from` and `--to` take an ISO timestamp or an age; the web app lists it
 at `/audit`, where it can be narrowed by action, actor and a range of days (whole days in the
-browser's time zone), and each row's History button narrows it to that entry's target.
+browser's time zone), and each row's History button narrows it to that entry's target. Its
+Action menu lists the groups (`key.*`) above the single actions.
 
 `format=csv` returns every matching entry as one `text/csv` document instead (newest first,
 columns `at, actor, action, targetType, targetId, traceId, requestId, details` with `details`

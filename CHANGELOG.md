@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Action menu of the Audit page offers every action of a kind at once (`key.*`, `view.*`,
+  `alert.*` and so on) above the single actions.
 - The web app has a Shares page: the share links of every trace with who they were for, when they
   expire and whether anybody opened them, filtered by state and use, with a Revoke button.
 - The Models and Tools tables on the Overview page have a CSV link that downloads their rows

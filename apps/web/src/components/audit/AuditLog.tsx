@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
-import { dayBounds, describeAudit, targetNoun } from "@/lib/audit";
+import { actionGroups, dayBounds, describeAudit, targetNoun } from "@/lib/audit";
 import { dateTime, relativeTime } from "@/lib/format";
 import { AUDIT_ACTIONS } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +11,9 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, useState } from "react";
 import { JsonView } from "../json/JsonView";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
+
+/** Every action of one kind at once, such as `key.*` for created, rotated and revoked keys. */
+const ACTION_GROUPS = actionGroups(AUDIT_ACTIONS);
 
 /**
  * The whole audit log, newest first, with action, actor, target and day-range filters and
@@ -56,11 +59,20 @@ export function AuditLog() {
             data-testid="audit-action"
           >
             <option value="">All</option>
-            {AUDIT_ACTIONS.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
+            <optgroup label="Every action of a kind">
+              {ACTION_GROUPS.map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="One action">
+              {AUDIT_ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </label>
         <form
