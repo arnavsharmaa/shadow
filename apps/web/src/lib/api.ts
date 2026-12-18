@@ -4,6 +4,7 @@ import type {
   ApiKeyScope,
   Artifact,
   AuditEntry,
+  AuditSummary,
   BatchJob,
   Branch,
   Collection,
@@ -588,6 +589,15 @@ export const api = {
       "GET",
       `/api/v1/audit${query(filter)}`,
     ),
+  /** The matching audit entries counted by action and by actor. */
+  auditSummary: (filter: {
+    action?: string;
+    actor?: string;
+    targetType?: string;
+    targetId?: string;
+    from?: string;
+    to?: string;
+  }) => request<AuditSummary>("GET", `/api/v1/audit/summary${query(filter)}`),
   /** A link that downloads the filtered audit log as CSV (the browser follows it directly). */
   auditCsvUrl: (filter: {
     action?: string;

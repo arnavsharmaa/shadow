@@ -766,6 +766,29 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await expect(page.getByTestId("audit-target-filter")).toHaveCount(0);
       await expect(rows.first().getByTestId("audit-target")).toBeVisible();
 
+      // The summary counts what the filters match; a name in it narrows the log.
+      await page.getByTestId("audit-summary-toggle").click();
+      const summary = page.getByTestId("audit-summary");
+      await expect(summary.getByTestId("audit-summary-total")).toHaveText(/^\d+ entr(y|ies) from /);
+      const counted = summary.locator('[data-testid="audit-summary-action"]');
+      await expect(counted.and(page.locator('[data-name="view.saved"]'))).toHaveCount(1);
+      await summary
+        .locator('[data-testid="audit-summary-actor"][data-name="auditor"]')
+        .getByRole("button")
+        .click();
+      await expect(page).toHaveURL(/actor=auditor/);
+      await expect(page.getByTestId("audit-actor")).toHaveValue("auditor");
+      // The auditor of this test only ever saved views.
+      await expect(counted).toHaveCount(1);
+      await expect(counted.first()).toHaveAttribute("data-name", "view.saved");
+      await expect(summary.getByTestId("audit-summary-total")).toHaveText(/^\d+ entr(y|ies) from /);
+      await expect(rows.first()).toContainText("auditor");
+      await page.getByTestId("audit-actor").fill("");
+      await page.getByTestId("audit-actor").press("Enter");
+      await expect(page).not.toHaveURL(/actor=/);
+      await page.getByTestId("audit-summary-toggle").click();
+      await expect(summary).toHaveCount(0);
+
       await page.getByTestId("audit-action").selectOption("view.saved");
       await expect(page).toHaveURL(/action=view\.saved/);
       for (const action of await rows.evaluateAll((els) =>

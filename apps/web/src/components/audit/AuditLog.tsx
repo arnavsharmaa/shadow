@@ -12,12 +12,70 @@ import { Fragment, useState } from "react";
 import { JsonView } from "../json/JsonView";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
+/** Counts by action or by actor; a name narrows the log to it, unless it already is the filter. */
+function SummaryTable({
+  heading,
+  rows,
+  total,
+  picked,
+  onPick,
+  testId,
+}: {
+  heading: string;
+  rows: { name: string; count: number }[];
+  total: number;
+  picked: string | undefined;
+  onPick: (name: string) => void;
+  testId: string;
+}) {
+  return (
+    <table className="w-full border-collapse self-start">
+      <thead className="text-left text-[11px] uppercase tracking-wide text-fg-muted">
+        <tr>
+          <th className="py-1">{heading}</th>
+          <th className="py-1 text-right">Entries</th>
+          <th className="py-1 text-right">Share</th>
+        </tr>
+      </thead>
+      <tbody className="tabular">
+        {rows.map((row) => (
+          <tr
+            key={row.name}
+            className="border-t border-border"
+            data-testid={testId}
+            data-name={row.name}
+          >
+            <td className="py-1">
+              {row.name === picked ? (
+                <span className="mono">{row.name}</span>
+              ) : (
+                <button
+                  type="button"
+                  className="mono text-accent hover:underline"
+                  onClick={() => onPick(row.name)}
+                  title={`Show only the entries of ${row.name}`}
+                >
+                  {row.name}
+                </button>
+              )}
+            </td>
+            <td className="py-1 text-right">{row.count}</td>
+            <td className="py-1 text-right text-fg-muted">
+              {Math.round((row.count / total) * 100)}%
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Every action of one kind at once, such as `key.*` for created, rotated and revoked keys. */
 const ACTION_GROUPS = actionGroups(AUDIT_ACTIONS);
 
 /**
  * The whole audit log, newest first, with action, actor, target and day-range filters and
- * cursor paging.
+ * cursor paging, and on request a summary of what the filters match.
  */
 export function AuditLog() {
   const setParams = useAddressPatch();
@@ -39,6 +97,12 @@ export function AuditLog() {
   const [toInput, setToInput] = useState(to ?? "");
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const summary = useQuery({
+    queryKey: ["audit-summary", action, actor, targetType, targetId, from, to],
+    queryFn: () => api.auditSummary({ action, actor, targetType, targetId, ...range }),
+    enabled: summaryOpen,
+  });
   const log = useQuery({
     queryKey: ["audit-log", action, actor, targetType, targetId, from, to, cursor],
     queryFn: () =>
@@ -147,9 +211,20 @@ export function AuditLog() {
             </Button>
           </span>
         )}
+        <Button
+          size="xs"
+          variant="ghost"
+          className="ml-auto"
+          onClick={() => setSummaryOpen((shown) => !shown)}
+          aria-expanded={summaryOpen}
+          aria-controls="audit-summary"
+          data-testid="audit-summary-toggle"
+        >
+          Summary
+        </Button>
         <a
           href={api.auditCsvUrl({ action, actor, targetType, targetId, ...range })}
-          className="ml-auto inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
+          className="inline-flex h-6 items-center rounded border border-border px-2 text-[11px] text-fg-muted hover:bg-hover"
           download
           data-testid="audit-csv"
         >
@@ -159,6 +234,57 @@ export function AuditLog() {
           Actors are self-reported unless a request used an API key.
         </span>
       </div>
+      {summaryOpen && (
+        <section
+          id="audit-summary"
+          className="max-h-72 shrink-0 overflow-auto border-b border-border px-3 py-2 text-[12px]"
+          aria-label="Summary of the matching entries"
+          data-testid="audit-summary"
+        >
+          {summary.isError ? (
+            <ErrorState error={summary.error} retry={() => summary.refetch()} />
+          ) : !summary.data ? (
+            <Skeleton className="h-16 w-full" />
+          ) : summary.data.total === 0 ? (
+            <p className="text-fg-muted" data-testid="audit-summary-total">
+              No entries match.
+            </p>
+          ) : (
+            <>
+              <p className="mb-2 text-fg-muted" data-testid="audit-summary-total">
+                {summary.data.total} {summary.data.total === 1 ? "entry" : "entries"}
+                {summary.data.firstAt && summary.data.lastAt && (
+                  <>
+                    {" "}
+                    from {dateTime(summary.data.firstAt)} to {dateTime(summary.data.lastAt)}
+                  </>
+                )}
+              </p>
+              <div className="grid grid-cols-1 gap-x-8 gap-y-3 md:grid-cols-2">
+                <SummaryTable
+                  heading="Action"
+                  rows={summary.data.actions.map((row) => ({ name: row.action, count: row.count }))}
+                  total={summary.data.total}
+                  picked={action}
+                  onPick={(name) => setParams({ action: name, cursor: undefined })}
+                  testId="audit-summary-action"
+                />
+                <SummaryTable
+                  heading="Actor"
+                  rows={summary.data.actors.map((row) => ({ name: row.actor, count: row.count }))}
+                  total={summary.data.total}
+                  picked={actor}
+                  onPick={(name) => {
+                    setActorInput(name);
+                    setParams({ actor: name, cursor: undefined });
+                  }}
+                  testId="audit-summary-actor"
+                />
+              </div>
+            </>
+          )}
+        </section>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
         {log.isError ? (
           <ErrorState error={log.error} retry={() => log.refetch()} />

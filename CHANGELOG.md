@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Audit page has a Summary button: how many entries the filters match, the time they span
+  and the counts by action and by actor, where a name narrows the log to it.
 - The Action menu of the Audit page offers every action of a kind at once (`key.*`, `view.*`,
   `alert.*` and so on) above the single actions.
 - The web app has a Shares page: the share links of every trace with who they were for, when they

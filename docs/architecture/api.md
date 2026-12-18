@@ -1095,7 +1095,8 @@ were recorded (`null` when nothing matches). `total` counts every match, includi
 actors beyond the 50. Paging parameters and `format` are ignored; `400` when `from` is after
 `to`. CLI: `shadow audit --summary` with the filters of `shadow audit` prints the total, the
 time span and both tables (`--json` for the answer as it is); quote a group in the shell, as in
-`shadow audit --summary --action 'key.*'`.
+`shadow audit --summary --action 'key.*'`. The Audit page shows it under a Summary button for
+the filters on screen; a name in it narrows the log to that action or actor.
 
 ## Shared saved views
 
