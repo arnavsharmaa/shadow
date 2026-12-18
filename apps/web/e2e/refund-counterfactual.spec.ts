@@ -369,10 +369,10 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await expect(page).toHaveURL(/state=revoked/);
       await expect(row("unused").getByTestId("shares-row-state")).toHaveText("revoked");
       await expect(row("unused").getByTestId("shares-revoke")).toHaveCount(0);
+      // Two filters changed one right after the other both take effect.
       await page.getByTestId("shares-opened").selectOption("");
-      await expect(page).not.toHaveURL(/opened=/);
       await page.getByTestId("shares-state").selectOption("all");
-      await expect(page).toHaveURL(/state=all/);
+      await expect(page).toHaveURL(/\/shares\?state=all$/);
       await expect(row("used").getByTestId("shares-row-state")).toHaveText("active");
       await expect(row("unused").getByTestId("shares-row-state")).toHaveText("revoked");
     } finally {

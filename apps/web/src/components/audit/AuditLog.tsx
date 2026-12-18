@@ -6,7 +6,8 @@ import { dateTime, relativeTime } from "@/lib/format";
 import { AUDIT_ACTIONS } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAddressPatch } from "@/lib/useAddressPatch";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useState } from "react";
 import { JsonView } from "../json/JsonView";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
@@ -16,8 +17,7 @@ import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitive
  * cursor paging.
  */
 export function AuditLog() {
-  const router = useRouter();
-  const pathname = usePathname();
+  const setParams = useAddressPatch();
   const params = useSearchParams();
   const action = params.get("action") ?? undefined;
   const actor = params.get("actor") ?? undefined;
@@ -42,15 +42,6 @@ export function AuditLog() {
       api.auditLog({ action, actor, targetType, targetId, cursor, limit: 50, ...range }),
     refetchInterval: cursor ? false : 30_000,
   });
-
-  const setParams = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (!value) next.delete(key);
-      else next.set(key, value);
-    }
-    router.replace(next.size > 0 ? `${pathname}?${next.toString()}` : pathname);
-  };
 
   return (
     <div className="flex h-full flex-col" data-testid="audit-log">

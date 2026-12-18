@@ -5,7 +5,8 @@ import { compact, duration, money, percent, relativeTime } from "@/lib/format";
 import { explorerHref } from "@/lib/links";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAddressPatch } from "@/lib/useAddressPatch";
+import { useSearchParams } from "next/navigation";
 import { AlertsBanner } from "../agents/AlertsBanner";
 import { ColumnChart } from "../charts/ColumnChart";
 import { CollectionSelect } from "../collections/CollectionSelect";
@@ -81,8 +82,7 @@ function CsvLink({ href, label, testId }: { href: string; label: string; testId:
 
 /** Cross-agent dashboard: totals with deltas, daily volume and failures, busiest agents. */
 export function Overview() {
-  const router = useRouter();
-  const pathname = usePathname();
+  const patchAddress = useAddressPatch();
   const params = useSearchParams();
   const days = RANGES.find((d) => String(d) === params.get("days")) ?? 14;
   const project = params.get("project") ?? undefined;
@@ -120,12 +120,8 @@ export function Overview() {
     enabled: data.data !== undefined,
   });
 
-  const setParam = (key: string, value: string | undefined) => {
-    const next = new URLSearchParams(params.toString());
-    if (!value || value === "all") next.delete(key);
-    else next.set(key, value);
-    router.replace(`${pathname}?${next.toString()}`);
-  };
+  const setParam = (key: string, value: string | undefined) =>
+    patchAddress({ [key]: value === "all" ? undefined : value });
 
   return (
     <div className="flex h-full flex-col" data-testid="overview">

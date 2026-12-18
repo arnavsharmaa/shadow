@@ -760,6 +760,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Changing two filters of a page one right after the other keeps both. The trace explorer and
+  the Overview, Agents, Audit and Shares pages built each change on the address as it still
+  read, so the second change could undo the first.
 - A malformed `cursor` on `GET /comparisons`, `/audit`, `/traces` and a trace's events answers
   `400 invalid cursor` instead of a `500` from the database, and an `afterSequence` beyond the
   largest sequence answers an empty page.

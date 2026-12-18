@@ -6,7 +6,8 @@ import { shareState } from "@/lib/shares";
 import { SHARE_STATES, type TraceShare } from "@shadow/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAddressPatch } from "@/lib/useAddressPatch";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
@@ -21,8 +22,7 @@ const USES = [
  * with the links that still work; `state=all` in the address lists the rest too.
  */
 export function ShareList() {
-  const router = useRouter();
-  const pathname = usePathname();
+  const setParams = useAddressPatch();
   const params = useSearchParams();
   const queryClient = useQueryClient();
   const asked = params.get("state");
@@ -46,15 +46,6 @@ export function ShareList() {
       await queryClient.invalidateQueries({ queryKey: ["shares"] });
     },
   });
-
-  const setParams = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (!value) next.delete(key);
-      else next.set(key, value);
-    }
-    router.replace(next.size > 0 ? `${pathname}?${next.toString()}` : pathname);
-  };
 
   return (
     <div className="flex h-full flex-col" data-testid="shares">

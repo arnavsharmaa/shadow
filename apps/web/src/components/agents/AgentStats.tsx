@@ -5,7 +5,8 @@ import { dateTime, duration, money, percent, relativeTime } from "@/lib/format";
 import { explorerHref } from "@/lib/links";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAddressPatch } from "@/lib/useAddressPatch";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { CollectionSelect } from "../collections/CollectionSelect";
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
@@ -23,8 +24,7 @@ const RANGES: { key: string; label: string; days: number | null }[] = [
 
 /** Per-agent overview: volume, failures, policy violations, latency, cost and tokens. */
 export function AgentStats() {
-  const router = useRouter();
-  const pathname = usePathname();
+  const patchAddress = useAddressPatch();
   const params = useSearchParams();
   const rangeKey = params.get("range") ?? "all";
   const range = RANGES.find((r) => r.key === rangeKey) ?? (RANGES[3] as (typeof RANGES)[number]);
@@ -50,12 +50,8 @@ export function AgentStats() {
   const [trendAgent, setTrendAgent] = useState<AgentStatsRow | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const setParam = (key: string, value: string | undefined) => {
-    const next = new URLSearchParams(params.toString());
-    if (!value || value === "all") next.delete(key);
-    else next.set(key, value);
-    router.replace(`${pathname}?${next.toString()}`);
-  };
+  const setParam = (key: string, value: string | undefined) =>
+    patchAddress({ [key]: value === "all" ? undefined : value });
 
   return (
     <div className="flex h-full flex-col" data-testid="agent-stats">

@@ -10,6 +10,7 @@ import type {
 } from "@shadow/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useAddressPatch } from "@/lib/useAddressPatch";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -111,17 +112,12 @@ export function TraceExplorer() {
     );
   };
 
+  const patchAddress = useAddressPatch();
   const setFilter = useCallback(
-    (patch: Partial<Record<string, string | undefined>>) => {
-      const next = new URLSearchParams(params.toString());
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === undefined || value === "") next.delete(key);
-        else next.set(key, value);
-      }
-      if (!("cursor" in patch)) next.delete("cursor");
-      router.replace(`${pathname}?${next.toString()}`);
-    },
-    [params, pathname, router],
+    // A changed filter starts again at the first page, unless the change is the page itself.
+    (patch: Partial<Record<string, string | undefined>>) =>
+      patchAddress("cursor" in patch ? patch : { ...patch, cursor: undefined }),
+    [patchAddress],
   );
 
   const traces = useQuery({
