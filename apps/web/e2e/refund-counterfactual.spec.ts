@@ -763,7 +763,8 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       );
       await page.getByTestId("audit-target-clear").click();
       await expect(page).not.toHaveURL(/targetId=/);
-      await expect(rows.nth(1)).toBeVisible();
+      await expect(page.getByTestId("audit-target-filter")).toHaveCount(0);
+      await expect(rows.first().getByTestId("audit-target")).toBeVisible();
 
       await page.getByTestId("audit-action").selectOption("view.saved");
       await expect(page).toHaveURL(/action=view\.saved/);
