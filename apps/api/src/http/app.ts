@@ -28,6 +28,7 @@ import { keyRoutes } from "./routes/keys.js";
 import { webhookRoutes } from "./routes/webhook.js";
 import { KEY_PREFIX, authenticateApiKey, scopeAllows } from "../services/keys.js";
 import { enforceProjectScope } from "./project-scope.js";
+import { nulIssues } from "./input.js";
 import type { ApiKey } from "@shadow/schemas";
 import { branchRoutes } from "./routes/branches.js";
 import { comparisonRoutes } from "./routes/comparisons.js";
@@ -89,6 +90,13 @@ export async function buildApp(options: BuildAppOptions) {
   );
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  // Input no schema can rule out for every route at once; refused before validation.
+  app.addHook("preValidation", async (request) => {
+    const issues = [...nulIssues(request.params), ...nulIssues(request.query)];
+    if (issues.length > 0) {
+      throw new ApiError(400, "validation_error", "request validation failed", issues);
+    }
+  });
 
   app.addHook("onRequest", async (request, reply) => {
     reply.header("x-request-id", request.id);

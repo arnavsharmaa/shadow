@@ -764,6 +764,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A NUL character (`%00`) in a query or path value answers `400 validation_error` naming the
+  value, on every route. It used to reach the database, which refuses it, and came back as a
+  `500`.
 - Changing two filters of a page one right after the other keeps both. The trace explorer and
   the Overview, Agents, Audit and Shares pages built each change on the address as it still
   read, so the second change could undo the first.

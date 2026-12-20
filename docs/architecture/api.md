@@ -64,7 +64,7 @@ All errors use one envelope:
 
 | Status | `code`                                           | When                                                                                                                       |
 | ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation_error`                               | Body, query or params failed schema validation (`details` lists issues)                                                    |
+| 400    | `validation_error`                               | Body, query or params failed schema validation (`details` lists issues), or a query or path value has a NUL character      |
 | 400    | `bad_request`                                    | Semantically invalid input (invalid cursor, bundle validation failure, invalid event, branch/trace mismatch)               |
 | 400    | `unsupported_schema_version`                     | An ingested event's `schemaVersion` has another major than the server (`details.supported`); the batch is not stored       |
 | 404    | `not_found`                                      | Unknown route or entity (`details.resource`, `details.id`)                                                                 |
