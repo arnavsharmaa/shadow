@@ -1,8 +1,11 @@
+import type { Trace } from "@shadow/schemas";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTestApp,
+  ingestEvent,
   ingestRefundScenario,
   json,
+  listAllEvents,
   type ErrorEnvelope,
   type TestApp,
 } from "../helpers.js";
@@ -114,5 +117,72 @@ describe("deeply nested bodies", () => {
     );
     expect(response.statusCode, response.body).toBe(400);
     expect(json<ErrorEnvelope>(response).error.code).toBe("validation_error");
+  });
+});
+
+describe("text the database cannot keep", () => {
+  /** A trace of its own, so the events of this test are all it has. */
+  async function newTrace(body: Record<string, unknown>): Promise<Trace> {
+    const response = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/traces",
+      payload: { project: "input", agent: "input-agent", ...body },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    return json<Trace>(response);
+  }
+
+  it("records events whose text has a NUL character or half an emoji", async () => {
+    const trace = await newTrace({ name: "binary tool output" });
+    const response = await t.app.inject({
+      method: "POST",
+      url: `/api/v1/traces/${trace.id}/events`,
+      payload: {
+        events: [
+          ingestEvent("tool.completed", "read_file", {
+            payload: { output: "PK\u0003\u0000\u0000" },
+          }),
+          ingestEvent("model.response", "answer", { payload: { text: "Done \ud83d" } }),
+          ingestEvent("tool.completed", "look\u0000up", { payload: { "key\u0000": "\ude00" } }),
+          ingestEvent("tool.completed", "emoji", { payload: { text: "ok \ud83d\ude00" } }),
+        ],
+      },
+    });
+    expect(response.statusCode, response.body).toBe(201);
+    expect(json<{ accepted: number }>(response).accepted).toBe(4);
+
+    const events = await listAllEvents(t, trace.id);
+    expect(events.map((event) => event.name)).toEqual([
+      "read_file",
+      "answer",
+      "look\uFFFDup",
+      "emoji",
+    ]);
+    expect(events.map((event) => event.payload)).toEqual([
+      { output: "PK\u0003\uFFFD\uFFFD" },
+      { text: "Done \uFFFD" },
+      { "key\uFFFD": "\uFFFD" },
+      { text: "ok \ud83d\ude00" },
+    ]);
+  });
+
+  it("keeps a trace whose name, tags or metadata have such text", async () => {
+    const trace = await newTrace({
+      name: "cut \u0000 here",
+      tags: ["half\ud83d"],
+      metadata: { note: "a\u0000b" },
+    });
+    expect(trace).toMatchObject({
+      name: "cut \uFFFD here",
+      tags: ["half\uFFFD"],
+      metadata: { note: "a\uFFFDb" },
+    });
+    const renamed = await t.app.inject({
+      method: "PATCH",
+      url: `/api/v1/traces/${trace.id}`,
+      payload: { name: "again\u0000" },
+    });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    expect(json<Trace>(renamed).name).toBe("again\uFFFD");
   });
 });

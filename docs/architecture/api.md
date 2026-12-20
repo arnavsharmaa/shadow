@@ -84,7 +84,9 @@ All errors use one envelope:
 | 501    | `live_replay_disabled`                           | `mode: "live"` is not enabled in this release                                                                              |
 
 A request body may nest arrays and objects up to 256 levels deep; a deeper one answers
-`400 validation_error`.
+`400 validation_error`. PostgreSQL keeps neither the NUL character nor half of a surrogate pair
+(what remains of an emoji when text is cut inside it), so in the strings and keys of a body
+each becomes U+FFFD, the replacement character, and the request is stored.
 
 ## Health
 

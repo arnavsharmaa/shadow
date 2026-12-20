@@ -28,7 +28,7 @@ import { keyRoutes } from "./routes/keys.js";
 import { webhookRoutes } from "./routes/webhook.js";
 import { KEY_PREFIX, authenticateApiKey, scopeAllows } from "../services/keys.js";
 import { enforceProjectScope } from "./project-scope.js";
-import { MAX_JSON_DEPTH, nestsDeeperThan, nulIssues } from "./input.js";
+import { MAX_JSON_DEPTH, nestsDeeperThan, nulIssues, storableJson } from "./input.js";
 import type { ApiKey } from "@shadow/schemas";
 import { branchRoutes } from "./routes/branches.js";
 import { comparisonRoutes } from "./routes/comparisons.js";
@@ -90,7 +90,7 @@ export async function buildApp(options: BuildAppOptions) {
   );
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  // Input no schema can rule out for every route at once; refused before validation.
+  // Input no schema can rule out for every route at once; refused or repaired before validation.
   app.addHook("preValidation", async (request) => {
     const issues = [...nulIssues(request.params), ...nulIssues(request.query)];
     if (nestsDeeperThan(request.body, MAX_JSON_DEPTH)) {
@@ -99,6 +99,8 @@ export async function buildApp(options: BuildAppOptions) {
     if (issues.length > 0) {
       throw new ApiError(400, "validation_error", "request validation failed", issues);
     }
+    // What agents record is kept even when the database could not hold it as it came.
+    request.body = storableJson(request.body);
   });
 
   app.addHook("onRequest", async (request, reply) => {

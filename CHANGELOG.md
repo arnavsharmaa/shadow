@@ -764,6 +764,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Events whose text has a NUL character or half of a surrogate pair are recorded. A tool that
+  returned binary data, or a model answer cut inside an emoji, made the database refuse the
+  whole batch with a `500`, and the same happened to trace names, tags, metadata and notes.
+  Each such character is now stored as U+FFFD.
 - A request body that nests arrays and objects deeper than 256 levels answers
   `400 validation_error`. Beyond roughly a thousand levels the server ran out of stack and
   answered `500`.

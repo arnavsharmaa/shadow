@@ -62,6 +62,9 @@ Shadow writes its own bookkeeping under `metadata.shadow`:
 Producers may use the rest of `metadata` freely. The runtime marks automatic snapshots with
 `metadata.auto: true`.
 
+Text is stored as sent with one exception: a NUL character (U+0000) and half of a surrogate
+pair, which PostgreSQL cannot keep, each become U+FFFD when the API receives the event.
+
 ## Spans and hierarchy
 
 Shadow has no span table; hierarchy is encoded on events.
