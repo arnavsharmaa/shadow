@@ -764,6 +764,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A request body that nests arrays and objects deeper than 256 levels answers
+  `400 validation_error`. Beyond roughly a thousand levels the server ran out of stack and
+  answered `500`.
 - A NUL character (`%00`) in a query or path value answers `400 validation_error` naming the
   value, on every route. It used to reach the database, which refuses it, and came back as a
   `500`.

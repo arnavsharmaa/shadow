@@ -83,6 +83,9 @@ All errors use one envelope:
 | 500    | `serialization_error`                            | Response did not match its schema                                                                                          |
 | 501    | `live_replay_disabled`                           | `mode: "live"` is not enabled in this release                                                                              |
 
+A request body may nest arrays and objects up to 256 levels deep; a deeper one answers
+`400 validation_error`.
+
 ## Health
 
 ### `GET /health`

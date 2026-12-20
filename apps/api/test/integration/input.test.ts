@@ -9,6 +9,22 @@ import {
 
 let t: TestApp;
 
+/** An events batch whose one payload brings the whole body to `depth` levels. */
+function batchOfDepth(depth: number): string {
+  // The body, its `events`, the event and its payload are four levels by themselves.
+  const inner = depth - 4;
+  return `{"events":[{"eventType":"tool.completed","name":"lookup","payload":{"output":${"[".repeat(inner)}${"]".repeat(inner)}}}]}`;
+}
+
+async function post(url: string, body: string) {
+  return t.app.inject({
+    method: "POST",
+    url,
+    headers: { "content-type": "application/json" },
+    payload: body,
+  });
+}
+
 beforeAll(async () => {
   t = await createTestApp();
   await ingestRefundScenario(t, "trc_input", {});
@@ -67,5 +83,36 @@ describe("NUL characters in the address", () => {
       const response = await t.app.inject({ url });
       expect(response.statusCode, response.body).toBe(200);
     }
+  });
+});
+
+describe("deeply nested bodies", () => {
+  it("stores a batch at the limit and reads it back", async () => {
+    const response = await post("/api/v1/traces/trc_input/events", batchOfDepth(256));
+    expect(response.statusCode, response.body).toBe(201);
+    const listed = await t.app.inject({ url: "/api/v1/traces/trc_input/events?name=lookup" });
+    expect(listed.statusCode, listed.body).toBe(200);
+    expect(listed.body).toContain("[".repeat(252));
+    const state = await t.app.inject({ url: "/api/v1/traces/trc_input/tree" });
+    expect(state.statusCode, state.body.slice(0, 200)).toBe(200);
+  });
+
+  it.each([257, 3000, 100_000])("answers 400 for %d levels", async (depth) => {
+    const response = await post("/api/v1/traces/trc_input/events", batchOfDepth(depth));
+    expect(response.statusCode, response.body).toBe(400);
+    expect(json<ErrorEnvelope>(response).error).toMatchObject({
+      code: "validation_error",
+      details: [{ path: "/", message: "must not nest deeper than 256 levels" }],
+    });
+  });
+
+  it("answers 400 on other routes as well", async () => {
+    const metadata = `${"[".repeat(3000)}${"]".repeat(3000)}`;
+    const response = await post(
+      "/api/v1/traces",
+      `{"project":"p","agent":"a","name":"deep","metadata":{"k":${metadata}}}`,
+    );
+    expect(response.statusCode, response.body).toBe(400);
+    expect(json<ErrorEnvelope>(response).error.code).toBe("validation_error");
   });
 });
