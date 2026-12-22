@@ -5,27 +5,31 @@ import { relativeTime } from "@/lib/format";
 import type { Comparison } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useState } from "react";
 import { Badge, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
-/** Saved comparisons involving this trace, newest first. */
+type OutcomeFilter = "changed" | "same";
+
+const OUTCOME_FILTERS: { value: OutcomeFilter; label: string }[] = [
+  { value: "changed", label: "Outcome changed" },
+  { value: "same", label: "Same outcome" },
+];
+
+/**
+ * Saved comparisons involving this trace, newest first, optionally only those whose two
+ * branches ended differently or alike, with a CSV download of what is listed.
+ */
 export function ComparisonList({ traceId }: { traceId: string }) {
+  const [outcome, setOutcome] = useState<OutcomeFilter | undefined>(undefined);
   const comparisons = useQuery({
-    queryKey: ["comparisons", traceId],
-    queryFn: () => api.comparisons(traceId),
+    // Unfiltered, this is the query the tab's count already made.
+    queryKey: outcome ? ["comparisons", traceId, outcome] : ["comparisons", traceId],
+    queryFn: () => api.comparisons(traceId, { outcome }),
   });
   if (comparisons.isError)
     return <ErrorState error={comparisons.error} retry={() => comparisons.refetch()} />;
-  if (!comparisons.data) {
-    return (
-      <div className="space-y-1 p-2" aria-busy="true">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-10 w-full" />
-        ))}
-      </div>
-    );
-  }
-  const items = comparisons.data.items;
-  if (items.length === 0) {
+  const items = comparisons.data?.items;
+  if (items?.length === 0 && !outcome) {
     return (
       <EmptyState title="No comparisons yet">
         Fork an event and run the counterfactual, or tick two traces in the explorer, to create one.
@@ -33,11 +37,53 @@ export function ComparisonList({ traceId }: { traceId: string }) {
     );
   }
   return (
-    <ul className="divide-y divide-border" data-testid="comparison-list">
-      {items.map((c) => (
-        <ComparisonRow key={c.id} comparison={c} traceId={traceId} />
-      ))}
-    </ul>
+    <>
+      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-fg-muted">
+        <label className="flex items-center gap-1">
+          Show
+          <select
+            value={outcome ?? ""}
+            onChange={(e) =>
+              setOutcome(OUTCOME_FILTERS.find((f) => f.value === e.target.value)?.value)
+            }
+            className="h-6 rounded border border-border bg-bg px-1 text-[11px] text-fg"
+            data-testid="comparison-outcome"
+          >
+            <option value="">All</option>
+            {OUTCOME_FILTERS.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <a
+          href={api.comparisonsCsvUrl({ traceId, outcome })}
+          className="ml-auto inline-flex h-6 items-center rounded border border-border px-2 hover:bg-hover"
+          download
+          data-testid="comparison-csv"
+        >
+          Download CSV
+        </a>
+      </div>
+      {!items ? (
+        <div className="space-y-1 p-2" aria-busy="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      ) : items.length === 0 ? (
+        <p className="px-3 py-4 text-[12px] text-fg-muted" data-testid="comparison-none">
+          No comparison of this trace has {outcome === "same" ? "the same" : "a changed"} outcome.
+        </p>
+      ) : (
+        <ul className="divide-y divide-border" data-testid="comparison-list">
+          {items.map((c) => (
+            <ComparisonRow key={c.id} comparison={c} traceId={traceId} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -46,7 +92,11 @@ function ComparisonRow({ comparison, traceId }: { comparison: Comparison; traceI
   const crossTrace = comparison.targetTraceId !== null && comparison.targetTraceId !== traceId;
   const otherTrace = comparison.traceId !== traceId;
   return (
-    <li data-testid="comparison-row" data-comparison-id={comparison.id}>
+    <li
+      data-testid="comparison-row"
+      data-comparison-id={comparison.id}
+      data-outcome={r.outcome.changed ? "changed" : "same"}
+    >
       <Link
         href={`/traces/${encodeURIComponent(comparison.traceId)}/compare?comparison=${encodeURIComponent(comparison.id)}`}
         className="block px-3 py-2 text-[12px] hover:bg-hover"

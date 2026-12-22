@@ -612,8 +612,14 @@ export const api = {
       "GET",
       `/api/v1/audit${query({ traceId, limit: 100 })}`,
     ),
-  comparisons: (traceId: string) =>
-    request<{ items: Comparison[] }>("GET", `/api/v1/comparisons${query({ traceId, limit: 100 })}`),
+  comparisons: (traceId: string, filter: { outcome?: "changed" | "same" } = {}) =>
+    request<{ items: Comparison[] }>(
+      "GET",
+      `/api/v1/comparisons${query({ traceId, limit: 100, ...filter })}`,
+    ),
+  /** A link that downloads the saved comparisons involving a trace as CSV. */
+  comparisonsCsvUrl: (filter: { traceId: string; outcome?: "changed" | "same" }) =>
+    `${apiBaseUrl()}/api/v1/comparisons${query({ ...filter, format: "csv" })}`,
   createArtifact: (
     traceId: string,
     body: {

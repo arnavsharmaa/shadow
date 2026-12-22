@@ -471,12 +471,32 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.getByTestId("replay-unavailable-badge")).toHaveCount(0);
   });
 
-  test("saved comparisons are listed on the trace", async ({ page }) => {
+  test("saved comparisons are listed on the trace", async ({ page, request }) => {
     await openRefundTrace(page);
     await page.getByTestId("tab-comparisons").click();
     const rows = page.locator('[data-testid="comparison-row"]');
     await expect(rows.first()).toBeVisible();
     await expect(page.getByTestId("tab-comparisons")).toContainText(/\(\d+\)/);
+
+    // The list narrows to the comparisons whose outcome changed or stayed, and so does the CSV.
+    const csv = page.getByTestId("comparison-csv");
+    await expect(csv).toHaveAttribute("href", /\/comparisons\?traceId=trc_[a-z_]+&format=csv$/);
+    await page.getByTestId("comparison-outcome").selectOption("same");
+    await expect(csv).toHaveAttribute("href", /outcome=same&format=csv$/);
+    await expect(rows.and(page.locator('[data-outcome="changed"]'))).toHaveCount(0);
+    await page.getByTestId("comparison-outcome").selectOption("changed");
+    await expect(rows.first()).toHaveAttribute("data-outcome", "changed");
+    await expect(rows.and(page.locator('[data-outcome="same"]'))).toHaveCount(0);
+    const shown = await rows.evaluateAll((els) =>
+      els.map((e) => e.getAttribute("data-comparison-id")),
+    );
+    const downloaded = await request.get((await csv.getAttribute("href")) ?? "");
+    expect(downloaded.headers()["content-type"]).toContain("text/csv");
+    const lines = (await downloaded.text()).trim().split(/\r?\n/);
+    expect(lines[0]).toMatch(/^id,createdAt,traceId,/);
+    expect(lines.slice(1).map((line) => line.split(",")[0])).toEqual(shown);
+    await page.getByTestId("comparison-outcome").selectOption("");
+    await expect(csv).not.toHaveAttribute("href", /outcome=/);
     await expect(rows.first().getByTestId("comparison-divergence")).toContainText("diverges");
     await rows.first().getByTestId("comparison-link").click();
     await expect(page.getByTestId("comparison-view")).toBeVisible();

@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Comparisons tab of a trace can show only the comparisons whose outcome changed or only
+  those that ended alike, and has a Download CSV link for what it lists.
 - The Audit page has a Summary button: how many entries the filters match, the time they span
   and the counts by action and by actor, where a name narrows the log to it.
 - The Action menu of the Audit page offers every action of a kind at once (`key.*`, `view.*`,
