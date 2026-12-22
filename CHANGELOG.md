@@ -764,6 +764,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay that cannot be run or stored (for example because the agent's adapters cannot be
+  created) is marked `failed` with the reason, and so is its branch. They used to stay
+  `running` and `replaying` for good.
 - A replay whose tool or model returns text with a NUL character or half of a surrogate pair
   completes, with each such character stored as U+FFFD. It used to answer `500` and leave the
   replay marked as running.

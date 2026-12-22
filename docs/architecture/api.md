@@ -738,6 +738,9 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
 
 - `replay.status` is `completed` or `failed`; a history mismatch is reported as `failed` with
   `replay.error` set and a `replay.failed` event on the branch.
+- A replay that cannot be run at all (the agent's adapters cannot be created, its events cannot
+  be stored) answers with that error. The replay and the branch are marked `failed` and
+  `replay.error` starts with `the replay could not be run`.
 - `budget` (`{ maxEvents?, maxCostUsd?, maxDurationMs? }`) aborts the replay once it has produced
   more events, accumulated more estimated model cost, or taken more replayed (virtual) time than
   allowed. The replay is then `failed` with `replay.error` starting `replay budget exceeded`, and

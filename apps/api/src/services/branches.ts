@@ -32,7 +32,7 @@ import {
   writeBranchMetrics,
 } from "./events.js";
 import { iso, toBranch, toEventRow, toFork, toReplay, type ForkRow } from "./mappers.js";
-import { storableJson } from "./storable.js";
+import { storableJson, storableText } from "./storable.js";
 import { getTraceRow, getTraceSummary } from "./traces.js";
 
 export async function getBranch(ctx: ServiceContext, branchId: string): Promise<Branch> {
@@ -273,51 +273,60 @@ export async function runReplay(
       metadata: { agent: definition.slug },
     });
   });
-  const existing = await loadOwnEvents(ctx, branchId);
-  let plan;
-  try {
-    plan = createReplay({
-      trace: { id: branch.traceId },
-      branch,
-      fork,
-      parentLineage,
-      existingBranchEvents: existing,
-      inheritedOverrides: inherited,
-      mode,
+  // From here on the branch reads as replaying, so whatever goes wrong has to end that.
+  const run = async () => {
+    const existing = await loadOwnEvents(ctx, branchId);
+    let plan;
+    try {
+      plan = createReplay({
+        trace: { id: branch.traceId },
+        branch,
+        fork,
+        parentLineage,
+        existingBranchEvents: existing,
+        inheritedOverrides: inherited,
+        mode,
+        replayId,
+      });
+    } catch (error) {
+      if (error instanceof ReplayError)
+        throw ApiError.unprocessable(error.code, error.message, error.details);
+      throw error;
+    }
+    const log = ctx.logger.child({
       replayId,
+      branchId,
+      traceId: branch.traceId,
+      agent: definition.slug,
     });
-  } catch (error) {
-    if (error instanceof ReplayError)
-      throw ApiError.unprocessable(error.code, error.message, error.details);
+    log.info("replay started");
+    // What a tool or model returned during the replay is kept even when the database could not
+    // hold it as it came, exactly as for recorded events.
+    const outcome = storableJson(await executeReplay(plan, definition, budget ? { budget } : {}));
+    const completedAt = iso(new Date(ctx.clock.now()));
+    await ctx.handle.db.transaction(async (tx) => {
+      for (const part of chunk(outcome.events))
+        await tx.insert(events).values(part.map(toEventRow));
+      await insertSnapshots(tx, outcome.events);
+      await tx
+        .update(replays)
+        .set({
+          status: outcome.status,
+          completedAt,
+          eventCount: outcome.events.length,
+          error: outcome.error,
+        })
+        .where(eq(replays.id, replayId));
+      await tx
+        .update(branches)
+        .set({ status: outcome.branchStatus, outcome: outcome.outcome, updatedAt: completedAt })
+        .where(eq(branches.id, branchId));
+    });
+    return { outcome, completedAt, log };
+  };
+  const { outcome, completedAt, log } = await run().catch(async (error: unknown) => {
+    await abandonReplay(ctx, replayId, branchId, error);
     throw error;
-  }
-  const log = ctx.logger.child({
-    replayId,
-    branchId,
-    traceId: branch.traceId,
-    agent: definition.slug,
-  });
-  log.info("replay started");
-  // What a tool or model returned during the replay is kept even when the database could not
-  // hold it as it came, exactly as for recorded events.
-  const outcome = storableJson(await executeReplay(plan, definition, budget ? { budget } : {}));
-  const completedAt = iso(new Date(ctx.clock.now()));
-  await ctx.handle.db.transaction(async (tx) => {
-    for (const part of chunk(outcome.events)) await tx.insert(events).values(part.map(toEventRow));
-    await insertSnapshots(tx, outcome.events);
-    await tx
-      .update(replays)
-      .set({
-        status: outcome.status,
-        completedAt,
-        eventCount: outcome.events.length,
-        error: outcome.error,
-      })
-      .where(eq(replays.id, replayId));
-    await tx
-      .update(branches)
-      .set({ status: outcome.branchStatus, outcome: outcome.outcome, updatedAt: completedAt })
-      .where(eq(branches.id, branchId));
   });
   ctx.metrics.replays.inc({ status: outcome.status });
   if (outcome.status === "failed") log.error({ error: outcome.error }, "replay failed");
@@ -346,4 +355,39 @@ export async function runReplay(
     .where(eq(replays.id, replayId))
     .limit(1);
   return { replay: toReplay(replayRow as typeof replays.$inferSelect), branch: updated };
+}
+
+/**
+ * Marks a replay that could not be run or stored as failed, and its branch with it. Starting
+ * the replay already discarded the branch's earlier output and marked both as in progress;
+ * without this they would read so forever.
+ */
+async function abandonReplay(
+  ctx: ServiceContext,
+  replayId: string,
+  branchId: string,
+  cause: unknown,
+): Promise<void> {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  const at = iso(new Date(ctx.clock.now()));
+  try {
+    await ctx.handle.db.transaction(async (tx) => {
+      await tx
+        .update(replays)
+        .set({
+          status: "failed",
+          completedAt: at,
+          error: storableText(`the replay could not be run: ${reason}`.slice(0, 500)),
+        })
+        .where(eq(replays.id, replayId));
+      await tx
+        .update(branches)
+        .set({ status: "failed", updatedAt: at })
+        .where(eq(branches.id, branchId));
+    });
+    ctx.metrics.replays.inc({ status: "failed" });
+  } catch (error) {
+    // The caller still gets the failure that led here.
+    ctx.logger.error({ err: error, replayId, branchId }, "could not mark the replay as failed");
+  }
 }
