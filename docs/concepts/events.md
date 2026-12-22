@@ -63,7 +63,8 @@ Producers may use the rest of `metadata` freely. The runtime marks automatic sna
 `metadata.auto: true`.
 
 Text is stored as sent with one exception: a NUL character (U+0000) and half of a surrogate
-pair, which PostgreSQL cannot keep, each become U+FFFD when the API receives the event.
+pair, which PostgreSQL cannot keep, each become U+FFFD when the API receives the event or a
+replay produces it.
 
 ## Spans and hierarchy
 

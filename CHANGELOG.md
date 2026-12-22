@@ -764,6 +764,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay whose tool or model returns text with a NUL character or half of a surrogate pair
+  completes, with each such character stored as U+FFFD. It used to answer `500` and leave the
+  replay marked as running.
 - Events whose text has a NUL character or half of a surrogate pair are recorded. A tool that
   returned binary data, or a model answer cut inside an emoji, made the database refuse the
   whole batch with a `500`, and the same happened to trace names, tags, metadata and notes.

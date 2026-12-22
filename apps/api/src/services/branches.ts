@@ -32,6 +32,7 @@ import {
   writeBranchMetrics,
 } from "./events.js";
 import { iso, toBranch, toEventRow, toFork, toReplay, type ForkRow } from "./mappers.js";
+import { storableJson } from "./storable.js";
 import { getTraceRow, getTraceSummary } from "./traces.js";
 
 export async function getBranch(ctx: ServiceContext, branchId: string): Promise<Branch> {
@@ -297,7 +298,9 @@ export async function runReplay(
     agent: definition.slug,
   });
   log.info("replay started");
-  const outcome = await executeReplay(plan, definition, budget ? { budget } : {});
+  // What a tool or model returned during the replay is kept even when the database could not
+  // hold it as it came, exactly as for recorded events.
+  const outcome = storableJson(await executeReplay(plan, definition, budget ? { budget } : {}));
   const completedAt = iso(new Date(ctx.clock.now()));
   await ctx.handle.db.transaction(async (tx) => {
     for (const part of chunk(outcome.events)) await tx.insert(events).values(part.map(toEventRow));
