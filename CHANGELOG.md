@@ -766,6 +766,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay that was running when the API stopped is marked `failed` ("interrupted by an API
+  restart") at the next start, and so is its branch. They used to read `running` and
+  `replaying` for good, as interrupted batch jobs once did.
 - A replay that cannot be run or stored (for example because the agent's adapters cannot be
   created) is marked `failed` with the reason, and so is its branch. They used to stay
   `running` and `replaying` for good.

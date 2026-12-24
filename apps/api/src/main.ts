@@ -12,6 +12,7 @@ import { createOtlpBuffer } from "./otlp/buffer.js";
 import { createOtlpBufferFlusher } from "./otlp/import.js";
 import { loadPricing } from "./pricing.js";
 import { failInterruptedJobs } from "./services/batch.js";
+import { failInterruptedReplays } from "./services/branches.js";
 import { createRetention } from "./retention.js";
 import { createAlertEvaluator } from "./alerts.js";
 import { isDatabaseEmpty, seedDemoData } from "./seed/seed.js";
@@ -108,6 +109,8 @@ async function main(): Promise<void> {
   const interrupted = await failInterruptedJobs(services);
   if (interrupted > 0)
     logger.warn({ jobs: interrupted }, "marked interrupted batch jobs as failed");
+  const stranded = await failInterruptedReplays(services);
+  if (stranded > 0) logger.warn({ replays: stranded }, "marked interrupted replays as failed");
 
   if (config.SHADOW_AUTO_SEED && (await isDatabaseEmpty(services))) {
     logger.info("database is empty; seeding demo data");

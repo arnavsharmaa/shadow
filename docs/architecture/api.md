@@ -741,6 +741,9 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
 - A replay that cannot be run at all (the agent's adapters cannot be created, its events cannot
   be stored) answers with that error. The replay and the branch are marked `failed` and
   `replay.error` starts with `the replay could not be run`.
+- A replay runs inside its request, so one that was still running when the API stopped cannot
+  finish. At the next start it is marked `failed` ("interrupted by an API restart") together
+  with its branch, which can then be replayed again.
 - `budget` (`{ maxEvents?, maxCostUsd?, maxDurationMs? }`) aborts the replay once it has produced
   more events, accumulated more estimated model cost, or taken more replayed (virtual) time than
   allowed. The replay is then `failed` with `replay.error` starting `replay budget exceeded`, and

@@ -358,6 +358,27 @@ export async function runReplay(
 }
 
 /**
+ * A replay runs inside the request that asked for it, so one that was still running when the
+ * process stopped can never finish. Mark it and its branch failed at startup, so that neither
+ * reads as in progress for good.
+ */
+export async function failInterruptedReplays(ctx: ServiceContext): Promise<number> {
+  const at = iso(new Date(ctx.clock.now()));
+  return ctx.handle.db.transaction(async (tx) => {
+    const interrupted = await tx
+      .update(replays)
+      .set({ status: "failed", completedAt: at, error: "interrupted by an API restart" })
+      .where(inArray(replays.status, ["pending", "running"]))
+      .returning({ id: replays.id });
+    await tx
+      .update(branches)
+      .set({ status: "failed", updatedAt: at })
+      .where(eq(branches.status, "replaying"));
+    return interrupted.length;
+  });
+}
+
+/**
  * Marks a replay that could not be run or stored as failed, and its branch with it. Starting
  * the replay already discarded the branch's earlier output and marked both as in progress;
  * without this they would read so forever.
