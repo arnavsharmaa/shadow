@@ -757,6 +757,9 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
 - `422 not_forked` for root branches; `422 unsupported_mode` for `historical` (read the events
   instead); `501 live_replay_disabled` for `live`; `422 agent_not_replayable` when no program is
   registered for the agent.
+- `409 conflict` while another replay of the same branch is running (the branch reads
+  `replaying`): the running replay is left alone and nothing is discarded. Other branches of the
+  trace can be replayed at the same time.
 
 ## Artifacts
 

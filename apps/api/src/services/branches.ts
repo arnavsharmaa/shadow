@@ -18,7 +18,7 @@ import type {
   ReplayMode,
   ShadowEvent,
 } from "@shadow/schemas";
-import { and, asc, eq, gt, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, ne } from "drizzle-orm";
 import { branches, events, forks, replays, stateSnapshots, traces } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import { chunk, type ServiceContext } from "./context.js";
@@ -252,16 +252,25 @@ export async function runReplay(
 
   const now = iso(new Date(ctx.clock.now()));
   const replayId = ctx.ids.next("rpl");
-  // Discard any previous replay output (keeps the fork.created event).
   await ctx.handle.db.transaction(async (tx) => {
+    // Claim the branch before touching it. Of two replays asked for at once only one finds it
+    // free; the other would discard the events the first is writing and then collide with them.
+    const claimed = await tx
+      .update(branches)
+      .set({ status: "replaying", updatedAt: now })
+      .where(and(eq(branches.id, branchId), ne(branches.status, "replaying")))
+      .returning({ id: branches.id });
+    if (claimed.length === 0) {
+      throw ApiError.conflict(`branch ${branchId} is already being replayed`, {
+        branchId,
+        status: "replaying",
+      });
+    }
+    // Discard any previous replay output (keeps the fork.created event).
     await tx
       .delete(events)
       .where(and(eq(events.branchId, branchId), gt(events.sequence, fork.forkSequence + 1)));
     await tx.delete(stateSnapshots).where(eq(stateSnapshots.branchId, branchId));
-    await tx
-      .update(branches)
-      .set({ status: "replaying", updatedAt: now })
-      .where(eq(branches.id, branchId));
     await tx.insert(replays).values({
       id: replayId,
       traceId: branch.traceId,

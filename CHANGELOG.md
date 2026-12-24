@@ -766,6 +766,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Asking for a replay of a branch that is already being replayed answers `409 conflict` and
+  leaves the running replay alone. The two used to overwrite each other's events: one request
+  answered `500`, and the branch could read `failed` although the other replay had completed.
 - A replay that was running when the API stopped is marked `failed` ("interrupted by an API
   restart") at the next start, and so is its branch. They used to read `running` and
   `replaying` for good, as interrupted batch jobs once did.
