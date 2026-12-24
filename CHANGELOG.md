@@ -766,6 +766,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay that could not be run at all posts the `replay.failed` webhook notification, as a
+  replay that ran and failed does. It used to be marked `failed` without telling anybody.
 - Asking for a replay of a branch that is already being replayed answers `409 conflict` and
   leaves the running replay alone. The two used to overwrite each other's events: one request
   answered `500`, and the branch could read `failed` although the other replay had completed.

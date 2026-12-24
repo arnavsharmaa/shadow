@@ -39,6 +39,25 @@ const fickleAgent: AgentDefinition = {
   },
 };
 
+/** Its adapters cannot be created while `adaptersDown` is set, as when a service is gone. */
+let adaptersDown = false;
+const strandedAgent: AgentDefinition = {
+  slug: "stranded-agent",
+  name: "Stranded Agent",
+  createAdapters: () => {
+    if (adaptersDown) throw new Error("TOOL_SERVICE_URL is not set");
+    return {
+      model: new ScriptedModelAdapter({}),
+      tools: new MockToolAdapter({ ping: () => ({ result: "pong" }) }),
+      policies: new RuleBasedPolicyAdapter({}),
+    };
+  },
+  async program(host): Promise<Outcome> {
+    await host.tool({ name: "ping", arguments: {} });
+    return { kind: "completed", label: "Done" };
+  },
+};
+
 beforeAll(async () => {
   const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
     received.push(JSON.parse(String(init?.body)) as Notification);
@@ -46,6 +65,7 @@ beforeAll(async () => {
   }) as unknown as typeof fetch;
   const registry = createDefaultRegistry();
   registry.register(fickleAgent);
+  registry.register(strandedAgent);
   t = await createTestApp({ registry });
   // Swap in a live webhook after construction so the service context stays otherwise standard.
   t.services.webhook = createWebhook({
@@ -332,5 +352,81 @@ describe("webhook on ingestion", () => {
       branch: { id: branch.id, name: "what if pong said ping" },
     });
     expect(replay.error).toContain("could not reproduce");
+  });
+
+  it("notifies when a replay could not be run at all", async () => {
+    const traceId = "trc_webhook_stranded";
+    const recorded = await recordExecution({
+      definition: strandedAgent,
+      input: {},
+      traceId,
+      branchId: "br_webhook_stranded",
+      traceName: "stranded run",
+      seed: "stranded",
+      startAt: BASE_TIME,
+    });
+    expect(recorded.status).toBe("completed");
+    const created = await t.app.inject({
+      method: "POST",
+      url: "/api/v1/traces",
+      payload: { id: traceId, project: "lab", agent: strandedAgent.slug, name: "stranded run" },
+    });
+    expect(created.statusCode).toBe(201);
+    const ingested = await t.app.inject({
+      method: "POST",
+      url: `/api/v1/traces/${traceId}/events`,
+      payload: { events: recorded.events },
+    });
+    expect(ingested.statusCode).toBe(201);
+    const forked = await t.app.inject({
+      method: "POST",
+      url: `/api/v1/traces/${traceId}/forks`,
+      payload: {
+        forkEventId: findEvent(recorded.events, "tool.request", "ping").id,
+        name: "tools gone",
+        overrides: [{ kind: "tool_result", tool: "ping", occurrence: 1, result: "pong!" }],
+      },
+    });
+    expect(forked.statusCode, forked.body).toBe(201);
+    const { branch } = json<{ branch: { id: string } }>(forked);
+    await t.services.webhook.settle();
+    const before = received.length;
+
+    adaptersDown = true;
+    try {
+      const replayed = await t.app.inject({
+        method: "POST",
+        url: `/api/v1/branches/${branch.id}/replay`,
+      });
+      expect(replayed.statusCode, replayed.body).toBe(500);
+    } finally {
+      adaptersDown = false;
+    }
+    const listed = await t.app.inject({ url: `/api/v1/traces/${traceId}/replays` });
+    const [replay] = json<{ items: { id: string; status: string; completedAt: string }[] }>(
+      listed,
+    ).items;
+    expect(replay?.status).toBe("failed");
+
+    await t.services.webhook.settle();
+    expect(received.slice(before)).toEqual([
+      expect.objectContaining({
+        type: "replay.failed",
+        replay: {
+          id: replay?.id,
+          mode: "deterministic",
+          error: "the replay could not be run: TOOL_SERVICE_URL is not set",
+          startedAt: expect.any(String) as string,
+          completedAt: replay?.completedAt,
+        },
+        trace: {
+          id: traceId,
+          name: "stranded run",
+          projectSlug: "lab",
+          agentSlug: "stranded-agent",
+        },
+        branch: { id: branch.id, name: "tools gone" },
+      }),
+    ]);
   });
 });

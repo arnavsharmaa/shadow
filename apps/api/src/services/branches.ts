@@ -282,6 +282,24 @@ export async function runReplay(
       metadata: { agent: definition.slug },
     });
   });
+  /** Tell the webhook that the replay failed; delivery is off the request path, never throws. */
+  const announceFailure = (
+    error: string | null,
+    completedAt: string,
+    target: { id: string; name: string },
+  ): void => {
+    if (!ctx.webhook.enabled) return;
+    void ctx.webhook.replayFailed({
+      replay: { id: replayId, mode, error, startedAt: now, completedAt },
+      trace: {
+        id: summary.id,
+        name: summary.name,
+        projectSlug: summary.projectSlug,
+        agentSlug: summary.agentSlug,
+      },
+      branch: { id: target.id, name: target.name },
+    });
+  };
   // From here on the branch reads as replaying, so whatever goes wrong has to end that.
   const run = async () => {
     const existing = await loadOwnEvents(ctx, branchId);
@@ -334,7 +352,9 @@ export async function runReplay(
     return { outcome, completedAt, log };
   };
   const { outcome, completedAt, log } = await run().catch(async (error: unknown) => {
-    await abandonReplay(ctx, replayId, branchId, error);
+    const abandoned = await abandonReplay(ctx, replayId, branchId, error);
+    // A replay that never ran is the failure most worth hearing about.
+    if (abandoned) announceFailure(abandoned.error, abandoned.completedAt, branch);
     throw error;
   });
   ctx.metrics.replays.inc({ status: outcome.status });
@@ -344,19 +364,7 @@ export async function runReplay(
   // `outcome.metrics` already covers the inherited prefix, the fork event and
   // the replayed events, so no timeline reload is needed.
   const updated = await writeBranchMetrics(ctx, branchId, outcome.metrics);
-  if (outcome.status === "failed" && ctx.webhook.enabled) {
-    // Delivery is off the request path; the webhook retries and never throws.
-    void ctx.webhook.replayFailed({
-      replay: { id: replayId, mode, error: outcome.error, startedAt: now, completedAt },
-      trace: {
-        id: summary.id,
-        name: summary.name,
-        projectSlug: summary.projectSlug,
-        agentSlug: summary.agentSlug,
-      },
-      branch: { id: updated.id, name: updated.name },
-    });
-  }
+  if (outcome.status === "failed") announceFailure(outcome.error, completedAt, updated);
   await updateSearchText(ctx, await getTraceRow(ctx, branch.traceId), outcome.events);
   const [replayRow] = await ctx.handle.db
     .select()
@@ -390,25 +398,23 @@ export async function failInterruptedReplays(ctx: ServiceContext): Promise<numbe
 /**
  * Marks a replay that could not be run or stored as failed, and its branch with it. Starting
  * the replay already discarded the branch's earlier output and marked both as in progress;
- * without this they would read so forever.
+ * without this they would read so forever. Answers what was stored, or `null` when even that
+ * could not be done.
  */
 async function abandonReplay(
   ctx: ServiceContext,
   replayId: string,
   branchId: string,
   cause: unknown,
-): Promise<void> {
+): Promise<{ error: string; completedAt: string } | null> {
   const reason = cause instanceof Error ? cause.message : String(cause);
   const at = iso(new Date(ctx.clock.now()));
+  const stored = storableText(`the replay could not be run: ${reason}`.slice(0, 500));
   try {
     await ctx.handle.db.transaction(async (tx) => {
       await tx
         .update(replays)
-        .set({
-          status: "failed",
-          completedAt: at,
-          error: storableText(`the replay could not be run: ${reason}`.slice(0, 500)),
-        })
+        .set({ status: "failed", completedAt: at, error: stored })
         .where(eq(replays.id, replayId));
       await tx
         .update(branches)
@@ -416,8 +422,10 @@ async function abandonReplay(
         .where(eq(branches.id, branchId));
     });
     ctx.metrics.replays.inc({ status: "failed" });
+    return { error: stored, completedAt: at };
   } catch (error) {
     // The caller still gets the failure that led here.
     ctx.logger.error({ err: error, replayId, branchId }, "could not mark the replay as failed");
+    return null;
   }
 }

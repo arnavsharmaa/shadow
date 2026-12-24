@@ -761,14 +761,9 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
   `replaying`): the running replay is left alone and nothing is discarded. Other branches of the
   trace can be replayed at the same time.
 
-## Artifacts
-
-Documents attached to a trace: an email that was sent, a retrieved page, a generated report.
-Content is JSON (strings are fine for text) and is redacted like event payloads.
-
-With `SHADOW_WEBHOOK_URL` set, a replay that ends with status `failed` (a history mismatch or an
-adapter failure, as opposed to a program that fails on purpose) posts a `replay.failed`
-notification regardless of `SHADOW_WEBHOOK_EVENTS`:
+With `SHADOW_WEBHOOK_URL` set, a replay that ends with status `failed` (a history mismatch, an
+adapter failure or a replay that could not be run at all, as opposed to a program that fails on
+purpose) posts a `replay.failed` notification regardless of `SHADOW_WEBHOOK_EVENTS`:
 
 ```json
 {
@@ -790,6 +785,11 @@ notification regardless of `SHADOW_WEBHOOK_EVENTS`:
   "branch": { "id": "br_…", "name": "limit 100" }
 }
 ```
+
+## Artifacts
+
+Documents attached to a trace: an email that was sent, a retrieved page, a generated report.
+Content is JSON (strings are fine for text) and is redacted like event payloads.
 
 ### `GET /api/v1/traces/:traceId/artifacts?branchId=&eventId=&limit=`
 
