@@ -772,6 +772,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- The fork dialog hands over the branch it created when the replay or the comparison that
+  follows cannot be done, and the trace page says what went wrong. The dialog used to stay
+  open on the error with the new branch out of sight, and running it again forked a second
+  time. The reason a replay failed is no longer lost when the dialog closes.
 - A replay that could not be run at all posts the `replay.failed` webhook notification, as a
   replay that ran and failed does. It used to be marked `failed` without telling anybody.
 - Asking for a replay of a branch that is already being replayed answers `409 conflict` and

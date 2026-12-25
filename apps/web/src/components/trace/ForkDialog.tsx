@@ -25,7 +25,15 @@ interface Props {
   branch: Branch;
   branches: Branch[];
   event: ShadowEvent;
-  onCreated: (branch: Branch, comparisonId: string | null) => Promise<void> | void;
+  /**
+   * Called once the fork exists. `problem` says what could not be done after that (its replay,
+   * or the comparison); the branch is there all the same.
+   */
+  onCreated: (
+    branch: Branch,
+    comparisonId: string | null,
+    problem?: string,
+  ) => Promise<void> | void;
   /** False when the agent has no registered program; the fork is then created without replay. */
   replayable?: boolean;
   agentSlug?: string;
@@ -144,37 +152,58 @@ export function ForkDialog({
 
   const run = async () => {
     setError(null);
+    // Once the fork exists it is handed over whatever happens next. Staying here with an error
+    // would hide the new branch, and running again would fork a second time.
+    let created: Branch | null = null;
+    let step: "replay" | "compare" = "replay";
+    let result: { branch: Branch; comparisonId: string | null; problem?: string };
     try {
       setPhase("forking");
-      const created = await api.createFork(traceId, {
-        forkEventId: event.id,
-        parentBranchId: branch.id,
-        name: name.trim() || undefined,
-        overrides,
-      });
+      created = (
+        await api.createFork(traceId, {
+          forkEventId: event.id,
+          parentBranchId: branch.id,
+          name: name.trim() || undefined,
+          overrides,
+        })
+      ).branch;
       if (!replayable) {
         // No program to re-run: keep the branch (with its override events) for inspection.
-        await onCreated(created.branch, null);
-        return;
+        result = { branch: created, comparisonId: null };
+      } else {
+        setPhase("replaying");
+        const replayed = await api.replay(created.id);
+        if (replayed.replay.status !== "completed") {
+          result = {
+            branch: replayed.branch,
+            comparisonId: null,
+            problem: `The replay of ${replayed.branch.name} failed: ${replayed.replay.error ?? "unknown error"}. The branch was kept so you can inspect the replay.failed event.`,
+          };
+        } else {
+          step = "compare";
+          setPhase("comparing");
+          const root = branches.find((b) => b.parentBranchId === null) ?? branch;
+          const comparison = await api.createComparison(root.id, created.id);
+          result = { branch: replayed.branch, comparisonId: comparison.id };
+        }
       }
-      setPhase("replaying");
-      const replayed = await api.replay(created.branch.id);
-      if (replayed.replay.status !== "completed") {
-        setError(
-          `Replay failed: ${replayed.replay.error ?? "unknown error"}. The branch was kept so you can inspect the replay.failed event.`,
-        );
-        setPhase("idle");
-        await onCreated(replayed.branch, null);
-        return;
-      }
-      setPhase("comparing");
-      const root = branches.find((b) => b.parentBranchId === null) ?? branch;
-      const comparison = await api.createComparison(root.id, created.branch.id);
-      await onCreated(replayed.branch, comparison.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setPhase("idle");
+      const message = e instanceof Error ? e.message : String(e);
+      if (!created) {
+        setError(message);
+        setPhase("idle");
+        return;
+      }
+      result = {
+        branch: created,
+        comparisonId: null,
+        problem:
+          step === "replay"
+            ? `Branch ${created.name} was created, but its replay could not be run: ${message}. It can be replayed from the Branches tab.`
+            : `Branch ${created.name} was replayed, but it could not be compared with the original: ${message}. It can be compared from the Branches tab.`,
+      };
     }
+    await onCreated(result.branch, result.comparisonId, result.problem);
   };
 
   return (

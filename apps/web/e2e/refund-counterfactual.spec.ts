@@ -623,6 +623,66 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     }
   });
 
+  test("a fork whose replay cannot be run is kept and reported", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const name = `fork-stranded-${Date.now()}`;
+    await openRefundTrace(page);
+    await page.getByTestId("tab-branches").click();
+    const nodes = page.getByTestId("branch-graph").locator('[data-testid="branch-node"]');
+    await expect(nodes.first()).toBeVisible();
+    const initial = await nodes.count();
+    try {
+      await page.getByTestId("tab-events").click();
+      await page
+        .locator(
+          '[data-testid="event-node"][data-event-type="tool.request"][data-event-name="send_email"]',
+        )
+        .click();
+      await page.getByTestId("fork-from-here").click();
+      const dialog = page.getByTestId("fork-dialog");
+      await dialog.getByTestId("fork-name").fill(name);
+      await dialog.getByTestId("add-tool-result-override").click();
+      await dialog.getByTestId("override-value").fill('{"status":"queued"}');
+      // The API cannot run the replay, as when the agent's adapters fail to start.
+      const replayUrl = "**/api/v1/branches/*/replay";
+      await page.route(replayUrl, (route) =>
+        route.fulfill({
+          status: 500,
+          headers: { "access-control-allow-origin": "*" },
+          json: { error: { code: "internal_error", message: "internal server error" } },
+        }),
+      );
+      await dialog.getByTestId("run-counterfactual").click();
+
+      // The dialog hands the new branch over instead of staying open on the error.
+      const problem = page.getByTestId("fork-problem");
+      await expect(problem).toContainText(
+        `Branch ${name} was created, but its replay could not be run: internal server error.`,
+      );
+      await expect(dialog).toBeHidden();
+      await expect(page).toHaveURL(/branch=br_/);
+      await page.unroute(replayUrl);
+
+      // It is listed once, not replayed, and can be replayed from there.
+      await page.getByTestId("tab-branches").click();
+      await expect(nodes).toHaveCount(initial + 1);
+      const row = page.locator('[data-testid="branch-row"]').filter({ hasText: name });
+      await expect(row.getByTestId("branch-replay")).toHaveText("not replayed");
+      await row.getByRole("button", { name: `Replay ${name}` }).click();
+      await expect(row.getByTestId("branch-replay")).toHaveAttribute(
+        "data-replay-status",
+        "completed",
+      );
+      await problem.getByRole("button", { name: "Dismiss" }).click();
+      await expect(problem).toHaveCount(0);
+    } finally {
+      const listed = await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/branches`);
+      const left = ((await listed.json()) as { items: { id: string; name: string }[] }).items;
+      for (const branch of left.filter((b) => b.name === name))
+        await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
+    }
+  });
+
   test("two traces can be compared from the explorer", async ({ page }) => {
     await page.goto("/");
     const rows = page.locator('[data-testid="trace-row"]');

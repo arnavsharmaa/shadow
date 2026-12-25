@@ -99,6 +99,8 @@ export function TraceDetail({ traceId }: { traceId: string }) {
   }, [events, selectedId, selectEvent]);
 
   const [forkOpen, setForkOpen] = useState(false);
+  /** What could not be done after the last fork was created (its replay, the comparison). */
+  const [forkProblem, setForkProblem] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<"events" | "branches" | "comparisons" | "activity">(
     "events",
   );
@@ -274,6 +276,18 @@ export function TraceDetail({ traceId }: { traceId: string }) {
           }
           className="border-0"
         >
+          {forkProblem && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 border-b border-err/40 bg-err-bg px-2.5 py-1.5 text-[11px] text-err"
+              data-testid="fork-problem"
+            >
+              <span className="min-w-0 flex-1 break-words">{forkProblem}</span>
+              <Button size="xs" variant="ghost" onClick={() => setForkProblem(null)}>
+                Dismiss
+              </Button>
+            </div>
+          )}
           {leftTab === "events" ? (
             tree.isError ? (
               <ErrorState error={tree.error} retry={() => tree.refetch()} />
@@ -401,8 +415,9 @@ export function TraceDetail({ traceId }: { traceId: string }) {
           event={selected}
           replayable={replayable}
           agentSlug={detail.data.trace.agentSlug}
-          onCreated={async (created: Branch, comparisonId: string | null) => {
+          onCreated={async (created: Branch, comparisonId: string | null, problem?: string) => {
             setForkOpen(false);
+            setForkProblem(problem ?? null);
             await refreshBranches();
             if (comparisonId) {
               router.push(
