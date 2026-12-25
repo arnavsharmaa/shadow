@@ -17,6 +17,8 @@ interface Props {
   currentBranchId: string;
   onSelectBranch: (id: string) => void;
   onChanged: () => Promise<void>;
+  /** False when the agent has no registered program, so no fork can be replayed. */
+  replayable?: boolean;
 }
 
 interface Placed {
@@ -37,6 +39,7 @@ export function BranchGraph({
   currentBranchId,
   onSelectBranch,
   onChanged,
+  replayable = true,
 }: Props) {
   const [renaming, setRenaming] = useState<Branch | null>(null);
   const [deleting, setDeleting] = useState<Branch | null>(null);
@@ -49,6 +52,15 @@ export function BranchGraph({
     queryFn: () => api.replays(trace.id),
   });
   const lastReplay = useMemo(() => lastReplays(replays.data?.items ?? []), [replays.data]);
+  const [replaying, setReplaying] = useState<string | null>(null);
+  const [replayError, setReplayError] = useState<{ branchId: string; message: string } | null>(
+    null,
+  );
+  /** Branches that others were forked from; their events are what those forks start from. */
+  const forkedFrom = useMemo(
+    () => new Set(branches.flatMap((b) => (b.parentBranchId ? [b.parentBranchId] : []))),
+    [branches],
+  );
 
   const placed = useMemo(() => {
     const roots = buildBranchTree(branches);
@@ -85,6 +97,21 @@ export function BranchGraph({
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const replay = async (target: Branch) => {
+    setReplaying(target.id);
+    setReplayError(null);
+    try {
+      // A replay that ran and failed is not an error here: its line says how it went.
+      await api.replay(target.id);
+    } catch (e) {
+      setReplayError({ branchId: target.id, message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      // Whether or not it ran, the branch and its replays may read differently now.
+      await onChanged().catch(() => undefined);
+      setReplaying(null);
     }
   };
 
@@ -175,68 +202,91 @@ export function BranchGraph({
         </svg>
       </div>
       <div className="border-t border-border">
-        <table className="w-full text-[11px]">
-          <tbody>
-            {branches.map((b) => (
-              <tr
-                key={b.id}
-                className={classNames(
-                  "border-b border-border",
-                  b.id === currentBranchId && "bg-selected/60",
-                )}
-                data-testid="branch-row"
-                data-branch-id={b.id}
-              >
-                <td className="mono px-2 py-1">
-                  {b.name}
-                  {b.parentBranchId && (
-                    <span className="text-fg-faint">
-                      {" "}
-                      ← {branches.find((p) => p.id === b.parentBranchId)?.name ?? "?"} @
-                      {b.forkSequence}
-                    </span>
-                  )}
-                  {b.parentBranchId && replays.data && (
-                    <ReplayLine replay={lastReplay.get(b.id) ?? null} />
-                  )}
-                </td>
-                <td className="px-2 py-1 text-right">
-                  <span className="flex justify-end gap-1">
-                    {b.parentBranchId && root && (
-                      <Link
-                        href={`/traces/${encodeURIComponent(trace.id)}/compare?base=${encodeURIComponent(root.id)}&target=${encodeURIComponent(b.id)}`}
-                        className="rounded border border-border px-1.5 py-0.5 hover:bg-hover"
-                      >
-                        Compare
-                      </Link>
-                    )}
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => {
-                        setRenaming(b);
-                        setName(b.name);
-                      }}
-                      aria-label={`Rename ${b.name}`}
-                    >
-                      Rename
-                    </Button>
-                    {b.parentBranchId && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => setDeleting(b)}
-                        aria-label={`Delete ${b.name}`}
-                      >
-                        Delete
-                      </Button>
-                    )}
+        {/* A list, not a table: in a narrow panel the buttons wrap under the name. */}
+        <ul className="text-[11px]">
+          {branches.map((b) => (
+            <li
+              key={b.id}
+              className={classNames(
+                "flex flex-wrap items-start justify-between gap-x-2 gap-y-1 border-b border-border px-2 py-1",
+                b.id === currentBranchId && "bg-selected/60",
+              )}
+              data-testid="branch-row"
+              data-branch-id={b.id}
+            >
+              <div className="mono min-w-0 flex-1 basis-32">
+                {b.name}
+                {b.parentBranchId && (
+                  <span className="text-fg-faint">
+                    {" "}
+                    ← {branches.find((p) => p.id === b.parentBranchId)?.name ?? "?"} @
+                    {b.forkSequence}
                   </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                )}
+                {b.parentBranchId && replays.data && (
+                  <ReplayLine replay={lastReplay.get(b.id) ?? null} />
+                )}
+                {replayError?.branchId === b.id && (
+                  <div
+                    role="alert"
+                    className="break-words text-[10px] text-err"
+                    data-testid="branch-replay-error"
+                  >
+                    Could not replay: {replayError.message}
+                  </div>
+                )}
+              </div>
+              <div className="ml-auto flex flex-wrap justify-end gap-1">
+                {b.parentBranchId && root && (
+                  <Link
+                    href={`/traces/${encodeURIComponent(trace.id)}/compare?base=${encodeURIComponent(root.id)}&target=${encodeURIComponent(b.id)}`}
+                    className="rounded border border-border px-1.5 py-0.5 hover:bg-hover"
+                  >
+                    Compare
+                  </Link>
+                )}
+                {b.parentBranchId && replayable && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => void replay(b)}
+                    disabled={replaying !== null || forkedFrom.has(b.id)}
+                    aria-label={`Replay ${b.name}`}
+                    title={
+                      forkedFrom.has(b.id)
+                        ? "Branches were forked from this one; replaying it again would replace the events they start from"
+                        : "Run this fork's replay again; its replayed events are replaced"
+                    }
+                    data-testid="replay-branch"
+                  >
+                    {replaying === b.id ? "Replaying…" : "Replay"}
+                  </Button>
+                )}
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setRenaming(b);
+                    setName(b.name);
+                  }}
+                  aria-label={`Rename ${b.name}`}
+                >
+                  Rename
+                </Button>
+                {b.parentBranchId && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setDeleting(b)}
+                    aria-label={`Delete ${b.name}`}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {replays.isError && (

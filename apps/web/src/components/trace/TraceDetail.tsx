@@ -182,6 +182,8 @@ export function TraceDetail({ traceId }: { traceId: string }) {
       queryClient.invalidateQueries({ queryKey: ["trace", traceId] }),
       queryClient.invalidateQueries({ queryKey: ["comparisons", traceId] }),
       queryClient.invalidateQueries({ queryKey: ["replays", traceId] }),
+      // A replay replaces a branch's events.
+      queryClient.invalidateQueries({ queryKey: ["tree", traceId] }),
       queryClient.invalidateQueries({ queryKey: ["audit", traceId] }),
     ]);
   }, [queryClient, traceId]);
@@ -298,6 +300,7 @@ export function TraceDetail({ traceId }: { traceId: string }) {
               currentBranchId={branchId}
               onSelectBranch={selectBranch}
               onChanged={refreshBranches}
+              replayable={replayable}
             />
           ) : leftTab === "comparisons" ? (
             <ComparisonList traceId={traceId} />

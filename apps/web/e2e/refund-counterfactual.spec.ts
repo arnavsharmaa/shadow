@@ -549,6 +549,80 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(failed).toHaveText(/^replay failed \d+m ago: interrupted by an API restart$/);
   });
 
+  test("a fork can be replayed again from the branches tab", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const listed = await request.get(
+      `${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/events?eventType=tool.request&limit=200`,
+    );
+    const requests = ((await listed.json()) as { items: { id: string; name: string }[] }).items;
+    const eventId = (tool: string) => requests.find((e) => e.name === tool)?.id ?? "";
+    const fork = async (name: string, forkEventId: string, parentBranchId?: string) => {
+      const forked = await request.post(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/forks`, {
+        data: {
+          forkEventId,
+          name,
+          ...(parentBranchId ? { parentBranchId } : {}),
+          overrides: [{ kind: "context", op: "set", key: "refundLimit", value: 100 }],
+        },
+      });
+      expect(forked.status(), await forked.text()).toBe(201);
+      return ((await forked.json()) as { branch: { id: string } }).branch;
+    };
+    // A fork that exists but was never replayed, as when its replay could not be started.
+    const name = `fork-replay-again-${Date.now()}`;
+    const branch = await fork(name, eventId("refund_order"));
+    const replaysOfBranch = async () =>
+      (
+        (await (
+          await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/replays`)
+        ).json()) as { items: { branchId: string }[] }
+      ).items.filter((r) => r.branchId === branch.id).length;
+    try {
+      await page.goto(`/traces/${REFUND_TRACE_ID}`);
+      await page.getByTestId("tab-branches").click();
+      const row = page.locator(`[data-testid="branch-row"][data-branch-id="${branch.id}"]`);
+      const line = row.getByTestId("branch-replay");
+      const button = row.getByRole("button", { name: `Replay ${name}` });
+      await expect(line).toHaveText("not replayed");
+      // The recorded execution has nothing to replay.
+      await expect(page.getByRole("button", { name: "Replay main" })).toHaveCount(0);
+
+      await button.click();
+      await expect(line).toHaveAttribute("data-replay-status", "completed");
+      await expect(line).toHaveText(/^replayed \d+s ago · \d+ events$/);
+      expect(await replaysOfBranch()).toBe(1);
+
+      // A replay the API refuses, here because another one is running, is reported on the row.
+      const replayUrl = `**/api/v1/branches/${branch.id}/replay`;
+      await page.route(replayUrl, (route) =>
+        route.fulfill({
+          status: 409,
+          headers: { "access-control-allow-origin": "*" },
+          json: {
+            error: { code: "conflict", message: `branch ${branch.id} is already being replayed` },
+          },
+        }),
+      );
+      await button.click();
+      await expect(row.getByTestId("branch-replay-error")).toHaveText(
+        `Could not replay: branch ${branch.id} is already being replayed`,
+      );
+      await page.unroute(replayUrl);
+      await button.click();
+      await expect(row.getByTestId("branch-replay-error")).toHaveCount(0);
+      await expect.poll(replaysOfBranch).toBe(2);
+
+      // Once another branch starts from this one, replaying it again is not offered.
+      await fork(`${name}-child`, eventId("read_customer"), branch.id);
+      await page.reload();
+      await page.getByTestId("tab-branches").click();
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute("title", /forked from this one/);
+    } finally {
+      await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
+    }
+  });
+
   test("two traces can be compared from the explorer", async ({ page }) => {
     await page.goto("/");
     const rows = page.locator('[data-testid="trace-row"]');
