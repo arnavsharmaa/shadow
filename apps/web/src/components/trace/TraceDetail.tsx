@@ -181,6 +181,7 @@ export function TraceDetail({ traceId }: { traceId: string }) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["trace", traceId] }),
       queryClient.invalidateQueries({ queryKey: ["comparisons", traceId] }),
+      queryClient.invalidateQueries({ queryKey: ["replays", traceId] }),
       queryClient.invalidateQueries({ queryKey: ["audit", traceId] }),
     ]);
   }, [queryClient, traceId]);

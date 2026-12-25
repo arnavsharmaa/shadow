@@ -2,8 +2,10 @@
 
 import { api } from "@/lib/api";
 import { classNames, duration, money } from "@/lib/format";
+import { describeReplay, lastReplays } from "@/lib/replays";
 import { buildBranchTree, type BranchTreeNode } from "@shadow/core";
-import type { Branch, ShadowEvent, TraceSummary } from "@shadow/schemas";
+import type { Branch, Replay, ShadowEvent, TraceSummary } from "@shadow/schemas";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge, Button, Dialog, outcomeTone, statusTone } from "../ui/primitives";
@@ -41,6 +43,12 @@ export function BranchGraph({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // How each fork's replay went; the rest of the tab does not wait for it.
+  const replays = useQuery({
+    queryKey: ["replays", trace.id],
+    queryFn: () => api.replays(trace.id),
+  });
+  const lastReplay = useMemo(() => lastReplays(replays.data?.items ?? []), [replays.data]);
 
   const placed = useMemo(() => {
     const roots = buildBranchTree(branches);
@@ -176,6 +184,8 @@ export function BranchGraph({
                   "border-b border-border",
                   b.id === currentBranchId && "bg-selected/60",
                 )}
+                data-testid="branch-row"
+                data-branch-id={b.id}
               >
                 <td className="mono px-2 py-1">
                   {b.name}
@@ -185,6 +195,9 @@ export function BranchGraph({
                       ← {branches.find((p) => p.id === b.parentBranchId)?.name ?? "?"} @
                       {b.forkSequence}
                     </span>
+                  )}
+                  {b.parentBranchId && replays.data && (
+                    <ReplayLine replay={lastReplay.get(b.id) ?? null} />
                   )}
                 </td>
                 <td className="px-2 py-1 text-right">
@@ -225,6 +238,12 @@ export function BranchGraph({
           </tbody>
         </table>
       </div>
+
+      {replays.isError && (
+        <p className="px-2 py-1 text-[10px] text-fg-faint" data-testid="branch-replays-error">
+          How the replays went could not be loaded.
+        </p>
+      )}
 
       <Dialog
         open={renaming !== null}
@@ -286,6 +305,22 @@ export function BranchGraph({
           </div>
         </div>
       </Dialog>
+    </div>
+  );
+}
+
+/** How a fork's last replay went, or that it was never replayed. */
+function ReplayLine({ replay }: { replay: Replay | null }) {
+  return (
+    <div
+      className={classNames(
+        "break-words text-[10px]",
+        replay?.status === "failed" ? "text-err" : "text-fg-faint",
+      )}
+      data-testid="branch-replay"
+      data-replay-status={replay?.status ?? "none"}
+    >
+      {replay ? describeReplay(replay) : "not replayed"}
     </div>
   );
 }

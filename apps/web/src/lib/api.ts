@@ -462,6 +462,9 @@ export const api = {
       `/api/v1/traces/${encodeURIComponent(traceId)}/forks/matrix`,
       body,
     ),
+  /** Every replay of the trace's branches, oldest first. */
+  replays: (traceId: string) =>
+    request<{ items: Replay[] }>("GET", `/api/v1/traces/${encodeURIComponent(traceId)}/replays`),
   replay: (branchId: string) =>
     request<{ replay: Replay; branch: Branch }>(
       "POST",

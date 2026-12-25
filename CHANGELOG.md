@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Branches tab of a trace says how each fork's last replay went: when it ran and how many
+  events it produced, that it is still running, or that it failed and why (for example
+  "interrupted by an API restart"). A fork that was never replayed says so.
 - The Comparisons tab of a trace can show only the comparisons whose outcome changed or only
   those that ended alike, and has a Download CSV link for what it lists.
 - The Audit page has a Summary button: how many entries the filters match, the time they span

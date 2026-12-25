@@ -503,6 +503,52 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page).toHaveURL(/compare\?comparison=cmp_/);
   });
 
+  test("the branches tab says how each fork's last replay went", async ({ page }) => {
+    await openRefundTrace(page);
+    await page.getByTestId("tab-branches").click();
+    const rows = page.locator('[data-testid="branch-row"]');
+    const replayed = rows.filter({ has: page.locator('[data-replay-status="completed"]') });
+    await expect(replayed.first()).toBeVisible();
+    await expect(replayed.first().getByTestId("branch-replay")).toHaveText(
+      /^replayed \d+[smhd] ago · \d+ events$/,
+    );
+    // The recorded execution is not a replay, so its row says nothing about one.
+    await expect(rows.filter({ hasNot: page.getByTestId("branch-replay") })).toHaveCount(1);
+
+    // A replay that failed says why, here as the API reports one a restart interrupted.
+    const branchId = (await replayed.first().getAttribute("data-branch-id")) ?? "";
+    expect(branchId).toMatch(/^br_/);
+    await page.route(`**/api/v1/traces/${REFUND_TRACE_ID}/replays`, (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: {
+          items: [
+            {
+              id: "rpl_e2e_interrupted",
+              traceId: REFUND_TRACE_ID,
+              branchId,
+              forkId: null,
+              mode: "deterministic",
+              status: "failed",
+              startedAt: new Date(Date.now() - 180_000).toISOString(),
+              completedAt: new Date(Date.now() - 120_000).toISOString(),
+              eventCount: 0,
+              error: "interrupted by an API restart",
+              metadata: {},
+            },
+          ],
+        },
+      }),
+    );
+    await page.reload();
+    await page.getByTestId("tab-branches").click();
+    const failed = page
+      .locator(`[data-testid="branch-row"][data-branch-id="${branchId}"]`)
+      .getByTestId("branch-replay");
+    await expect(failed).toHaveAttribute("data-replay-status", "failed");
+    await expect(failed).toHaveText(/^replay failed \d+m ago: interrupted by an API restart$/);
+  });
+
   test("two traces can be compared from the explorer", async ({ page }) => {
     await page.goto("/");
     const rows = page.locator('[data-testid="trace-row"]');
