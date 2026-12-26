@@ -142,6 +142,7 @@ export function Panel({
   className,
   bodyClassName,
   id,
+  wrapHeader = false,
 }: {
   title?: ReactNode;
   actions?: ReactNode;
@@ -149,6 +150,11 @@ export function Panel({
   className?: string;
   bodyClassName?: string;
   id?: string;
+  /**
+   * Let a header that does not fit grow to a second line instead of cutting its title off.
+   * For titles that hold controls, which must stay reachable however narrow the panel is.
+   */
+  wrapHeader?: boolean;
 }) {
   return (
     <section
@@ -156,8 +162,13 @@ export function Panel({
       className={classNames("flex min-h-0 flex-col border border-border bg-panel", className)}
     >
       {title !== undefined && (
-        <header className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border px-2.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
-          <span className="truncate">{title}</span>
+        <header
+          className={classNames(
+            "flex shrink-0 items-center justify-between gap-2 border-b border-border px-2.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted",
+            wrapHeader ? "min-h-8 flex-wrap py-1" : "h-8",
+          )}
+        >
+          <span className={wrapHeader ? "min-w-0" : "truncate"}>{title}</span>
           {actions && (
             <span className="flex items-center gap-1 normal-case tracking-normal">{actions}</span>
           )}

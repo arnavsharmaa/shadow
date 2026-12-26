@@ -773,6 +773,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- The tabs of the trace page (Execution, Branches, Comparisons, Activity) wrap to a second
+  line when the left panel is too narrow for them. The Activity tab used to be cut off, out of
+  reach of the mouse: entirely in a window up to about 1450 pixels wide, and in part up to
+  about 1750.
 - Replaying a branch again answers `409 conflict` while other branches are forked from its
   replayed events, and names them. The replay used to go ahead and delete the events those
   forks start from, so each was left with a `forkEventId` that no longer existed and with

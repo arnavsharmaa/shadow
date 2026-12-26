@@ -237,8 +237,9 @@ export function TraceDetail({ traceId }: { traceId: string }) {
       />
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(280px,22%)_minmax(360px,1fr)_minmax(300px,28%)] gap-px bg-border">
         <Panel
+          wrapHeader
           title={
-            <span className="flex items-center gap-2">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="trace-tabs">
               <TabButton
                 active={leftTab === "events"}
                 onClick={() => setLeftTab("events")}

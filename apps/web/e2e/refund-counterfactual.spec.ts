@@ -755,6 +755,22 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.getByTestId("target-branch-name")).toHaveText("refundLimit=100");
   });
 
+  test("every tab of the trace page can be reached in a narrow window", async ({ page }) => {
+    // The left panel is at its narrowest from here down; its tabs used to be cut off there.
+    for (const width of [1280, 1024]) {
+      await page.setViewportSize({ width, height: 720 });
+      await page.goto(`/traces/${REFUND_TRACE_ID}`);
+      await expect(page.getByTestId("trace-detail")).toBeVisible();
+      await expect(page.getByTestId("tab-comparisons")).toContainText(/\(\d+\)/);
+      for (const tab of ["tab-events", "tab-branches", "tab-comparisons", "tab-activity"]) {
+        // Shown in full, without scrolling anything: not clipped by the panel's header.
+        await expect(page.getByTestId(tab), `${tab} at ${width}px`).toBeInViewport({ ratio: 1 });
+      }
+      await page.getByTestId("tab-activity").click();
+      await expect(page.getByTestId("tab-activity")).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+
   test("the activity tab lists who changed the trace", async ({ page }) => {
     await openRefundTrace(page);
     const editor = page.getByTestId("tag-editor");
