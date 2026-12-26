@@ -243,6 +243,21 @@ export async function runReplay(
   const { all, chain } = await lineageChain(ctx, branch.parentBranchId);
   const own = new Map<string, ShadowEvent[]>();
   for (const b of chain) own.set(b.id, await loadOwnEvents(ctx, b.id));
+  // A replay deletes the branch's replayed events and writes new ones under new ids. A fork that
+  // starts from one of them would be left pointing at an event that is gone, with its own events
+  // replayed against output that no longer exists.
+  const dependents = all.filter(
+    (b) => b.parentBranchId === branchId && (b.forkSequence ?? -1) > fork.forkSequence,
+  );
+  if (dependents.length > 0) {
+    throw ApiError.conflict(
+      `branch ${branchId} cannot be replayed again: ${dependents.length === 1 ? "a branch was" : `${dependents.length} branches were`} forked from its replayed events (${dependents.map((b) => b.name).join(", ")}); delete ${dependents.length === 1 ? "it" : "them"} first`,
+      {
+        branchId,
+        forks: dependents.map((b) => ({ id: b.id, name: b.name, forkSequence: b.forkSequence })),
+      },
+    );
+  }
   const parentLineage = effectiveEvents(all, branch.parentBranchId, (id) => own.get(id) ?? []);
   const inherited: Fork["overrides"] = [];
   for (const ancestor of chain) {

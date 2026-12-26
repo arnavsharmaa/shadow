@@ -760,6 +760,10 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
 - `409 conflict` while another replay of the same branch is running (the branch reads
   `replaying`): the running replay is left alone and nothing is discarded. Other branches of the
   trace can be replayed at the same time.
+- `409 conflict` when branches were forked from the branch's replayed events: a new replay
+  would delete the events those forks start from. `details.forks` lists them
+  (`{ id, name, forkSequence }`); delete them to replay the branch again. Forks that start from
+  an event the branch inherited do not stand in the way.
 
 With `SHADOW_WEBHOOK_URL` set, a replay that ends with status `failed` (a history mismatch, an
 adapter failure or a replay that could not be run at all, as opposed to a program that fails on

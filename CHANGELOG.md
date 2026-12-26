@@ -772,6 +772,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Replaying a branch again answers `409 conflict` while other branches are forked from its
+  replayed events, and names them. The replay used to go ahead and delete the events those
+  forks start from, so each was left with a `forkEventId` that no longer existed and with
+  events replayed against output that was gone.
 - The fork dialog hands over the branch it created when the replay or the comparison that
   follows cannot be done, and the trace page says what went wrong. The dialog used to stay
   open on the error with the new branch out of sight, and running it again forked a second
