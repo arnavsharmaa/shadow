@@ -12,8 +12,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 ### Added
 
 - Forks have a Replay button on the Branches tab of a trace, to run a replay again after it
-  failed or never started. A refusal by the API is shown on the row, and the button is off for
-  a branch that others were forked from, whose events a new replay would replace.
+  failed or never started. A refusal by the API is shown on the row, and the button is off
+  while other branches are forked from the events the replay produced, which a new replay
+  would delete; it then names those forks.
 - The Branches tab of a trace says how each fork's last replay went: when it ran and how many
   events it produced, that it is still running, or that it failed and why (for example
   "interrupted by an API restart"). A fork that was never replayed says so.

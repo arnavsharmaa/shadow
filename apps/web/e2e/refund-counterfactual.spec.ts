@@ -612,12 +612,30 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await expect(row.getByTestId("branch-replay-error")).toHaveCount(0);
       await expect.poll(replaysOfBranch).toBe(2);
 
-      // Once another branch starts from this one, replaying it again is not offered.
-      await fork(`${name}-child`, eventId("read_customer"), branch.id);
+      // A fork that starts from an event this branch inherited does not stand in the way.
+      await fork(`${name}-early`, eventId("read_customer"), branch.id);
+      await page.reload();
+      await page.getByTestId("tab-branches").click();
+      await expect(row.getByTestId("branch-replay")).toBeVisible();
+      await expect(button).toBeEnabled();
+
+      // One that starts from an event the replay produced does: a new replay would delete that
+      // event. The button is off and names the fork, and the API refuses by the same rule.
+      const own = await request.get(
+        `${apiUrl}/api/v1/branches/${branch.id}/events?eventType=tool.request&name=send_email`,
+      );
+      const produced = ((await own.json()) as { items: { id: string; branchId: string }[] }).items;
+      const replayedEvent = produced.find((e) => e.branchId === branch.id)?.id ?? "";
+      await fork(`${name}-late`, replayedEvent, branch.id);
       await page.reload();
       await page.getByTestId("tab-branches").click();
       await expect(button).toBeDisabled();
-      await expect(button).toHaveAttribute("title", /forked from this one/);
+      await expect(button).toHaveAttribute(
+        "title",
+        new RegExp(`^Forked from this branch's replayed events: ${name}-late\\.`),
+      );
+      const refused = await request.post(`${apiUrl}/api/v1/branches/${branch.id}/replay`);
+      expect(refused.status()).toBe(409);
     } finally {
       await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
     }

@@ -2,7 +2,7 @@
 
 import { api } from "@/lib/api";
 import { classNames, duration, money } from "@/lib/format";
-import { describeReplay, lastReplays } from "@/lib/replays";
+import { describeReplay, lastReplays, replayBlockers } from "@/lib/replays";
 import { buildBranchTree, type BranchTreeNode } from "@shadow/core";
 import type { Branch, Replay, ShadowEvent, TraceSummary } from "@shadow/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -56,11 +56,15 @@ export function BranchGraph({
   const [replayError, setReplayError] = useState<{ branchId: string; message: string } | null>(
     null,
   );
-  /** Branches that others were forked from; their events are what those forks start from. */
-  const forkedFrom = useMemo(
-    () => new Set(branches.flatMap((b) => (b.parentBranchId ? [b.parentBranchId] : []))),
-    [branches],
-  );
+  /** Per branch, the names of the forks that keep it from being replayed again, if any. */
+  const blockedBy = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const b of branches) {
+      const forks = replayBlockers(b, branches);
+      if (forks.length > 0) names.set(b.id, forks.map((f) => f.name).join(", "));
+    }
+    return names;
+  }, [branches]);
 
   const placed = useMemo(() => {
     const roots = buildBranchTree(branches);
@@ -250,11 +254,11 @@ export function BranchGraph({
                     size="xs"
                     variant="ghost"
                     onClick={() => void replay(b)}
-                    disabled={replaying !== null || forkedFrom.has(b.id)}
+                    disabled={replaying !== null || blockedBy.has(b.id)}
                     aria-label={`Replay ${b.name}`}
                     title={
-                      forkedFrom.has(b.id)
-                        ? "Branches were forked from this one; replaying it again would replace the events they start from"
+                      blockedBy.has(b.id)
+                        ? `Forked from this branch's replayed events: ${blockedBy.get(b.id)}. A new replay would delete the events they start from; delete them to replay this branch again.`
                         : "Run this fork's replay again; its replayed events are replaced"
                     }
                     data-testid="replay-branch"

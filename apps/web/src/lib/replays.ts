@@ -1,5 +1,20 @@
-import type { Replay } from "@shadow/schemas";
+import type { Branch, Replay } from "@shadow/schemas";
 import { relativeTime } from "./format";
+
+/**
+ * The forks that keep a branch from being replayed again: those that start from an event its
+ * replay produced, which a new replay would delete. A fork that starts from an event the branch
+ * itself inherited is not one of them. The API refuses a replay by the same rule.
+ */
+export function replayBlockers<B extends Pick<Branch, "id" | "parentBranchId" | "forkSequence">>(
+  branch: Pick<Branch, "id" | "forkSequence">,
+  branches: readonly B[],
+): B[] {
+  const forkedAt = branch.forkSequence ?? -1;
+  return branches.filter(
+    (b) => b.parentBranchId === branch.id && (b.forkSequence ?? -1) > forkedAt,
+  );
+}
 
 /** The most recent replay of each branch, whatever order the replays come in. */
 export function lastReplays(replays: readonly Replay[]): Map<string, Replay> {

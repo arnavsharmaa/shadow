@@ -1,6 +1,6 @@
 import type { Replay } from "@shadow/schemas";
 import { describe, expect, it } from "vitest";
-import { describeReplay, lastReplays } from "./replays";
+import { describeReplay, lastReplays, replayBlockers } from "./replays";
 
 const now = Date.parse("2026-10-01T10:00:00.000Z");
 
@@ -37,6 +37,36 @@ describe("lastReplays", () => {
     const b = replay({ id: "rpl_b" });
     expect(lastReplays([a, b]).get("br_fork")?.id).toBe("rpl_b");
     expect(lastReplays([]).size).toBe(0);
+  });
+});
+
+describe("replayBlockers", () => {
+  const parent = { id: "br_parent", parentBranchId: "br_main", forkSequence: 34 };
+  const fork = (id: string, parentBranchId: string, forkSequence: number | null) => ({
+    id,
+    parentBranchId,
+    forkSequence,
+  });
+
+  it("names the forks that start from the branch's replayed events", () => {
+    const late = fork("br_late", "br_parent", 47);
+    const first = fork("br_first", "br_parent", 35);
+    const branches = [parent, late, fork("br_early", "br_parent", 8), first];
+    expect(replayBlockers(parent, branches)).toEqual([late, first]);
+  });
+
+  it("leaves out forks from inherited events, of other branches and of a fork", () => {
+    const branches = [
+      parent,
+      // From an event the parent inherited, and from the event it was forked at itself.
+      fork("br_early", "br_parent", 8),
+      fork("br_same", "br_parent", 34),
+      // A sibling, and a fork of a fork: neither starts from the parent directly.
+      fork("br_sibling", "br_main", 40),
+      fork("br_grandchild", "br_early", 50),
+    ];
+    expect(replayBlockers(parent, branches)).toEqual([]);
+    expect(replayBlockers(parent, [])).toEqual([]);
   });
 });
 
