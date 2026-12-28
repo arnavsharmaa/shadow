@@ -760,6 +760,8 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
 - `409 conflict` while another replay of the same branch is running (the branch reads
   `replaying`): the running replay is left alone and nothing is discarded. Other branches of the
   trace can be replayed at the same time.
+- `409 conflict` when the branch, or its trace, was deleted while the replay was running:
+  the deletion stands and nothing of the replay is kept.
 - `409 conflict` when branches were forked from the branch's replayed events: a new replay
   would delete the events those forks start from. `details.forks` lists them
   (`{ id, name, forkSequence }`); delete them to replay the branch again. Forks that start from

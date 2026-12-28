@@ -367,6 +367,14 @@ export async function runReplay(
     return { outcome, completedAt, log };
   };
   const { outcome, completedAt, log } = await run().catch(async (error: unknown) => {
+    // Deleting the branch, or its trace, takes the replay with it. Nothing is left to mark or
+    // to report as failed, and the caller should hear what happened rather than a 500 for the
+    // rows that could not be written.
+    if (!(await branchStillExists(ctx, branchId))) {
+      throw ApiError.conflict(`branch ${branchId} was deleted while it was being replayed`, {
+        branchId,
+      });
+    }
     const abandoned = await abandonReplay(ctx, replayId, branchId, error);
     // A replay that never ran is the failure most worth hearing about.
     if (abandoned) announceFailure(abandoned.error, abandoned.completedAt, branch);
@@ -408,6 +416,20 @@ export async function failInterruptedReplays(ctx: ServiceContext): Promise<numbe
       .where(eq(branches.status, "replaying"));
     return interrupted.length;
   });
+}
+
+/** Whether the branch is still there; when that cannot be told, it is taken to be. */
+async function branchStillExists(ctx: ServiceContext, branchId: string): Promise<boolean> {
+  try {
+    const rows = await ctx.handle.db
+      .select({ id: branches.id })
+      .from(branches)
+      .where(eq(branches.id, branchId))
+      .limit(1);
+    return rows.length > 0;
+  } catch {
+    return true;
+  }
 }
 
 /**

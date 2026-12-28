@@ -773,6 +773,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay whose branch or trace is deleted while it runs answers `409 conflict` saying so.
+  It used to answer `500`, count as a failed replay and post a `replay.failed` notification
+  for a branch that no longer existed.
 - The tabs of the trace page (Execution, Branches, Comparisons, Activity) wrap to a second
   line when the left panel is too narrow for them. The Activity tab used to be cut off, out of
   reach of the mouse: entirely in a window up to about 1450 pixels wide, and in part up to
