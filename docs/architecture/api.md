@@ -548,7 +548,8 @@ appliedEvents, branchId }`.
 
 ### `GET /api/v1/traces/:traceId/branches`
 
-`{ items: Branch[] }` ordered by creation.
+`{ items: Branch[] }` ordered by creation. CLI: `shadow branches list <traceId>`, which adds
+how each fork's last replay went.
 
 ### `GET /api/v1/traces/:traceId/forks`
 
@@ -715,12 +716,14 @@ call and state differences). CLI: `shadow traces export <id> --markdown [--max-e
 
 ### `PATCH /api/v1/branches/:branchId`
 
-Body `{ name?, metadata? }`. Returns the updated `Branch`.
+Body `{ name?, metadata? }`. Returns the updated `Branch`. CLI: `shadow branches rename
+<branchId> <name>`.
 
 ### `DELETE /api/v1/branches/:branchId`
 
 Deletes a forked branch and all its descendants: `{ deleted: ["br_…"] }`. `422 root_branch` for
-the root.
+the root. CLI: `shadow branches delete <branchId...> --yes`, which says which branches went
+with each one.
 
 ### `GET /api/v1/branches/:branchId/events`
 

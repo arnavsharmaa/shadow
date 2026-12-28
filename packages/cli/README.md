@@ -20,6 +20,9 @@ shadow inspect <traceId> [--branch <id>] [--type <eventType>] [--grep <text>] [-
 shadow fork <traceId> --at <eventId> [--set key=value ...] [--unset key ...] [--state /path=value ...]
                       [--tool-result tool=json ...] [--tool-error tool=message ...] [--policy id=json ...]
                       [--name <name>] [--replay] [--json]
+shadow branches list <traceId> [--json]
+shadow branches rename <branchId> <name> [--json]
+shadow branches delete <branchId...> --yes
 shadow replay <branchId> [--json]
 shadow replays <traceId> [--branch <branchId>] [--failed] [--json]
 shadow compare <baseBranchId> <targetBranchId> [--json]

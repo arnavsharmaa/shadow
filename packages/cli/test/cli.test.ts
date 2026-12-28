@@ -4809,4 +4809,126 @@ describe("shadow cli", () => {
     const missing = fakeApi({});
     expect(await runWith(missing, ["replays", "trc_missing"])).toBe(4);
   });
+
+  it("lists, renames and deletes the branches of a trace", async () => {
+    const fork = (id: string, name: string, parentBranchId: string, forkSequence: number) => ({
+      ...branch,
+      id,
+      name,
+      parentBranchId,
+      forkSequence,
+      status: "completed",
+      outcome: { kind: "approval_pending", label: "Approval requested" },
+    });
+    const limit = fork("br_fork", "limit-100", "br_main", 34);
+    const child = { ...fork("br_child", "no-email", "br_fork", 47), status: "failed" };
+    const fresh = {
+      ...fork("br_fresh", "untried", "br_main", 8),
+      status: "pending",
+      outcome: null,
+    };
+    const replay = (id: string, branchId: string, patch: Record<string, unknown>) => ({
+      id,
+      traceId: "trc_1",
+      branchId,
+      forkId: "frk_1",
+      mode: "deterministic",
+      status: "completed",
+      startedAt: "2026-09-01T09:20:00.000Z",
+      completedAt: "2026-09-01T09:20:01.000Z",
+      eventCount: 22,
+      error: null,
+      metadata: {},
+      ...patch,
+    });
+    const api = fakeApi({
+      "GET /api/v1/traces/trc_1/branches": () => ({
+        body: { items: [branch, limit, child, fresh] },
+      }),
+      "GET /api/v1/traces/trc_1/replays": () => ({
+        body: {
+          items: [
+            // The first replay of the fork failed; the one that counts is the later one.
+            replay("rpl_1", "br_fork", { status: "failed", error: "could not reproduce" }),
+            replay("rpl_2", "br_fork", {}),
+            replay("rpl_3", "br_child", {
+              status: "failed",
+              eventCount: 0,
+              error: "interrupted by an API restart",
+            }),
+          ],
+        },
+      }),
+      "PATCH /api/v1/branches/br_fork": (body) => ({
+        body: { ...limit, name: (body as { name: string }).name },
+      }),
+      "DELETE /api/v1/branches/br_fork": () => ({ body: { deleted: ["br_fork", "br_child"] } }),
+      "DELETE /api/v1/branches/br_fresh": () => ({ body: { deleted: ["br_fresh"] } }),
+      "DELETE /api/v1/branches/br_main": () => ({
+        status: 422,
+        body: { error: { code: "root_branch", message: "the root branch cannot be deleted" } },
+      }),
+    });
+
+    expect(await runWith(api, ["branches", "list", "trc_1"])).toBe(0);
+    const lines = api.captured.out.join("\n").split("\n");
+    expect(lines[0]).toMatch(
+      /^BRANCH\s+NAME\s+PARENT\s+FORK SEQ\s+STATUS\s+OUTCOME\s+LAST REPLAY$/,
+    );
+    expect(lines[2]).toMatch(/^br_main\s+main\s+-\s+-\s+failed\s+Policy violation\s+-$/);
+    expect(lines[3]).toMatch(
+      /^br_fork\s+limit-100\s+main\s+34\s+completed\s+Approval requested\s+completed, 22 events$/,
+    );
+    expect(lines[4]).toMatch(
+      /^br_child\s+no-email\s+limit-100\s+47\s+failed\s+Approval requested\s+failed: interrupted by an API restart$/,
+    );
+    expect(lines[5]).toMatch(/^br_fresh\s+untried\s+main\s+8\s+pending\s+-\s+never replayed$/);
+    expect(lines[6]).toBe("4 branch(es)");
+
+    // JSON is the branches as the API lists them, without asking for the replays.
+    const asJson = fakeApi({
+      "GET /api/v1/traces/trc_1/branches": () => ({ body: { items: [branch, limit] } }),
+    });
+    expect(await runWith(asJson, ["branches", "list", "trc_1", "--json"])).toBe(0);
+    expect(JSON.parse(asJson.captured.out.join("\n"))).toEqual({ items: [branch, limit] });
+    expect(asJson.captured.calls).toHaveLength(1);
+
+    api.captured.out.length = 0;
+    expect(await runWith(api, ["branches", "rename", "br_fork", "  limit 100  "])).toBe(0);
+    expect(api.captured.calls.at(-1)).toMatchObject({
+      method: "PATCH",
+      body: { name: "limit 100" },
+    });
+    expect(api.captured.out).toEqual(["renamed br_fork to limit 100"]);
+    const calls = api.captured.calls.length;
+    expect(await runWith(api, ["branches", "rename", "br_fork", "   "])).toBe(2);
+    expect(api.captured.calls).toHaveLength(calls);
+
+    // Deleting asks for --yes, says what went with each branch, and does not ask again for a
+    // branch that went with its parent.
+    expect(await runWith(api, ["branches", "delete", "br_fork"])).toBe(2);
+    expect(api.captured.err.join("\n")).toContain("without --yes");
+    expect(api.captured.calls).toHaveLength(calls);
+    api.captured.out.length = 0;
+    expect(
+      await runWith(api, ["branches", "delete", "br_fork", "br_child", "br_fresh", "--yes"]),
+    ).toBe(0);
+    expect(api.captured.out).toEqual([
+      "deleted br_fork and 1 branch(es) forked from it (br_child)",
+      "br_child was deleted with br_fork",
+      "deleted br_fresh",
+    ]);
+    expect(
+      api.captured.calls.slice(calls).map((c) => `${c.method} ${new URL(c.url).pathname}`),
+    ).toEqual(["DELETE /api/v1/branches/br_fork", "DELETE /api/v1/branches/br_fresh"]);
+
+    // What the API refuses is reported for that branch and the rest still goes ahead.
+    api.captured.out.length = 0;
+    api.captured.err.length = 0;
+    expect(await runWith(api, ["branches", "delete", "br_main", "br_fresh", "--yes"])).toBe(1);
+    expect(api.captured.err.join("\n")).toContain("br_main: the root branch cannot be deleted");
+    expect(api.captured.err.join("\n")).toContain("1 of 2 branch(es) could not be deleted");
+    expect(api.captured.out).toEqual(["deleted br_fresh"]);
+    expect(await runWith(fakeApi({}), ["branches", "delete", "br_missing", "--yes"])).toBe(4);
+  });
 });

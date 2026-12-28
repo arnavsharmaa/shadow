@@ -4231,6 +4231,107 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     }
   }
 
+  const branchesCmd = program
+    .command("branches")
+    .description("list, rename and delete the branches of a trace");
+
+  branchesCmd
+    .command("list")
+    .description("list a trace's branches: where each was forked and how its last replay went")
+    .argument("<traceId>", "trace id")
+    .option("--json", "print JSON instead of a table")
+    .action(async (traceId: string, opts: { json?: boolean }) => {
+      const api = client();
+      const base = `/api/v1/traces/${encodeURIComponent(traceId)}`;
+      const branches = (await api.get<{ items: Branch[] }>(`${base}/branches`)).items;
+      if (opts.json) return json({ items: branches });
+      const replays = (await api.get<{ items: Replay[] }>(`${base}/replays`)).items;
+      // Replays come oldest first, so the last one listed for a branch is its most recent.
+      const last = new Map(replays.map((r) => [r.branchId, r]));
+      const names = new Map(branches.map((b) => [b.id, b.name]));
+      out(
+        table(
+          ["BRANCH", "NAME", "PARENT", "FORK SEQ", "STATUS", "OUTCOME", "LAST REPLAY"],
+          branches.map((b) => [
+            b.id,
+            b.name,
+            b.parentBranchId === null ? "-" : (names.get(b.parentBranchId) ?? b.parentBranchId),
+            b.forkSequence === null ? "-" : String(b.forkSequence),
+            b.status,
+            b.outcome?.label ?? "-",
+            b.parentBranchId === null ? "-" : lastReplayCell(last.get(b.id)),
+          ]),
+        ),
+      );
+      out(`${branches.length} branch(es)`);
+    });
+
+  branchesCmd
+    .command("rename")
+    .description("give a branch another name")
+    .argument("<branchId>", "branch id")
+    .argument("<name>", "the new name")
+    .option("--json", "print JSON")
+    .action(async (branchId: string, name: string, opts: { json?: boolean }) => {
+      const trimmed = name.trim();
+      if (trimmed === "") throw new CliError("the new name must not be empty", EXIT.usage);
+      const updated = await client().patch<Branch>(
+        `/api/v1/branches/${encodeURIComponent(branchId)}`,
+        { name: trimmed },
+      );
+      if (opts.json) return json(updated);
+      out(`renamed ${updated.id} to ${updated.name}`);
+    });
+
+  branchesCmd
+    .command("delete")
+    .description("delete forked branches, each with the branches forked from it")
+    .argument("<branchId...>", "branch ids")
+    .option("--yes", "confirm the deletion")
+    .action(async (branchIds: string[], opts: { yes?: boolean }) => {
+      if (!opts.yes) {
+        throw new CliError(
+          `refusing to delete ${branchIds.length} branch(es) and the branches forked from them without --yes`,
+          EXIT.usage,
+        );
+      }
+      const api = client();
+      const failures: { id: string; status?: number }[] = [];
+      // A branch named after one of its ancestors is already gone when its turn comes.
+      const gone = new Map<string, string>();
+      for (const branchId of branchIds) {
+        const ancestor = gone.get(branchId);
+        if (ancestor !== undefined) {
+          out(`${branchId} was deleted with ${ancestor}`);
+          continue;
+        }
+        try {
+          const { deleted } = await api.delete<{ deleted: string[] }>(
+            `/api/v1/branches/${encodeURIComponent(branchId)}`,
+          );
+          const others = deleted.filter((id) => id !== branchId);
+          for (const id of deleted) gone.set(id, branchId);
+          out(
+            `deleted ${branchId}${others.length > 0 ? ` and ${others.length} branch(es) forked from it (${others.join(", ")})` : ""}`,
+          );
+        } catch (error) {
+          err(`${branchId}: ${error instanceof Error ? error.message : String(error)}`);
+          failures.push({
+            id: branchId,
+            ...(error instanceof CliError && error.status !== undefined
+              ? { status: error.status }
+              : {}),
+          });
+        }
+      }
+      if (failures.length > 0) {
+        throw new CliError(
+          `${failures.length} of ${branchIds.length} branch(es) could not be deleted`,
+          branchIds.length === 1 && failures[0]?.status === 404 ? EXIT.notFound : EXIT.error,
+        );
+      }
+    });
+
   program
     .command("replay")
     .description("execute the deterministic replay of a forked branch")
@@ -4807,6 +4908,14 @@ function describeOverride(o: Override): string {
     case "policy":
       return `policy ${o.policy} config ${JSON.stringify(o.config)}`;
   }
+}
+
+/** How a fork's most recent replay went, for one cell of the branch table. */
+function lastReplayCell(replay: Replay | undefined): string {
+  if (!replay) return "never replayed";
+  if (replay.status === "completed") return `completed, ${replay.eventCount} events`;
+  if (replay.status === "failed") return `failed: ${truncate(replay.error ?? "unknown error", 80)}`;
+  return "not finished";
 }
 
 function replayLine(replay: Replay, branch: Branch): string {

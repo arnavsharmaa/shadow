@@ -11,6 +11,11 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow branches list <traceId>` lists a trace's branches with the branch each was forked
+  from and how its last replay went, `shadow branches rename <branchId> <name>` renames one
+  and `shadow branches delete <branchId...> --yes` deletes forks with the branches forked
+  from them. Branches could be renamed and deleted in the web app and the API only, though a
+  refused replay says to delete the forks in its way.
 - `shadow replays <traceId>` lists the replays of a trace's branches with the branch name, how
   long each took, how many events it produced and why it failed; `--branch` and `--failed`
   narrow the list and `--json` prints it as the API gave it.
