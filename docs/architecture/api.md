@@ -670,7 +670,9 @@ finish times (as JSON, or as a chat message with `SHADOW_WEBHOOK_FORMAT=slack` o
 
 ### `GET /api/v1/traces/:traceId/replays`
 
-`{ items: Replay[] }`.
+`{ items: Replay[] }`, oldest first: every replay of the trace's branches with its status,
+start and end, event count and, for a failed one, the error. CLI: `shadow replays <traceId>
+[--branch <branchId>] [--failed] [--json]`.
 
 ### `GET /api/v1/traces/:traceId/export`
 

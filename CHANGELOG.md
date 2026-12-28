@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow replays <traceId>` lists the replays of a trace's branches with the branch name, how
+  long each took, how many events it produced and why it failed; `--branch` and `--failed`
+  narrow the list and `--json` prints it as the API gave it.
 - Forks have a Replay button on the Branches tab of a trace, to run a replay again after it
   failed or never started. A refusal by the API is shown on the row, and the button is off
   while other branches are forked from the events the replay produced, which a new replay

@@ -21,6 +21,7 @@ shadow fork <traceId> --at <eventId> [--set key=value ...] [--unset key ...] [--
                       [--tool-result tool=json ...] [--tool-error tool=message ...] [--policy id=json ...]
                       [--name <name>] [--replay] [--json]
 shadow replay <branchId> [--json]
+shadow replays <traceId> [--branch <branchId>] [--failed] [--json]
 shadow compare <baseBranchId> <targetBranchId> [--json]
 ```
 

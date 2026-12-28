@@ -4256,6 +4256,55 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     );
 
   program
+    .command("replays")
+    .description("list the replays of a trace's branches, oldest first, with why any failed")
+    .argument("<traceId>", "trace id")
+    .option("--branch <branchId>", "only replays of this branch")
+    .option("--failed", "only replays that failed")
+    .option("--json", "print JSON instead of a table")
+    .action(
+      async (traceId: string, opts: { branch?: string; failed?: boolean; json?: boolean }) => {
+        const api = client();
+        const base = `/api/v1/traces/${encodeURIComponent(traceId)}`;
+        const all = (await api.get<{ items: Replay[] }>(`${base}/replays`)).items;
+        const items = all.filter(
+          (r) =>
+            (opts.branch === undefined || r.branchId === opts.branch) &&
+            (!opts.failed || r.status === "failed"),
+        );
+        if (opts.json) return json({ items });
+        if (items.length === 0) {
+          return out(items.length === all.length ? "no replays" : "no matching replays");
+        }
+        const branches = (await api.get<{ items: Branch[] }>(`${base}/branches`)).items;
+        const names = new Map(branches.map((b) => [b.id, b.name]));
+        out(
+          table(
+            ["REPLAY", "BRANCH", "NAME", "STATUS", "STARTED", "TOOK", "EVENTS", "ERROR"],
+            items.map((r) => [
+              r.id,
+              r.branchId,
+              names.get(r.branchId) ?? "-",
+              r.status,
+              r.startedAt,
+              r.completedAt ? duration(Date.parse(r.completedAt) - Date.parse(r.startedAt)) : "-",
+              String(r.eventCount),
+              truncate(r.error ?? "", 100),
+            ]),
+          ),
+        );
+        const failed = items.filter((r) => r.status === "failed").length;
+        const unfinished = items.filter(
+          (r) => r.status === "running" || r.status === "pending",
+        ).length;
+        out(
+          `${items.length} replay(s), ${failed} failed${unfinished > 0 ? `, ${unfinished} not finished` : ""}`,
+        );
+        if (failed > 0) out("run a failed one again with: shadow replay <branchId>");
+      },
+    );
+
+  program
     .command("compare")
     .description("compare two branches, of the same trace or of two different traces")
     .argument("<baseBranchId>", "original branch")

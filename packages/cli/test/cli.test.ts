@@ -4720,4 +4720,93 @@ describe("shadow cli", () => {
     expect(text).toContain("Approval requested");
     expect(text).toContain("-41.0%");
   });
+
+  it("lists the replays of a trace with their branches and why they failed", async () => {
+    const fork = { ...branch, id: "br_fork", name: "limit-100", parentBranchId: "br_main" };
+    const done = {
+      id: "rpl_1",
+      traceId: "trc_1",
+      branchId: "br_fork",
+      forkId: "frk_1",
+      mode: "deterministic",
+      status: "completed",
+      startedAt: "2026-09-01T09:20:00.000Z",
+      completedAt: "2026-09-01T09:20:01.500Z",
+      eventCount: 22,
+      error: null,
+      metadata: {},
+    };
+    const failed = {
+      ...done,
+      id: "rpl_2",
+      branchId: "br_other",
+      status: "failed",
+      startedAt: "2026-09-01T09:30:00.000Z",
+      completedAt: "2026-09-01T09:30:00.020Z",
+      eventCount: 0,
+      error: "interrupted by an API restart",
+    };
+    const running = {
+      ...done,
+      id: "rpl_3",
+      status: "running",
+      startedAt: "2026-09-01T09:40:00.000Z",
+      completedAt: null,
+      eventCount: 0,
+    };
+    const routes = (items: unknown[]) => ({
+      "GET /api/v1/traces/trc_1/replays": () => ({ body: { items } }),
+      "GET /api/v1/traces/trc_1/branches": () => ({ body: { items: [branch, fork] } }),
+    });
+
+    const api = fakeApi(routes([done, failed, running]));
+    expect(await runWith(api, ["replays", "trc_1"])).toBe(0);
+    const lines = api.captured.out.join("\n").split("\n");
+    expect(lines[0]).toMatch(/^REPLAY\s+BRANCH\s+NAME\s+STATUS\s+STARTED\s+TOOK\s+EVENTS\s+ERROR$/);
+    expect(lines[2]).toMatch(
+      /^rpl_1\s+br_fork\s+limit-100\s+completed\s+2026-09-01T09:20:00\.000Z\s+1\.50s\s+22$/,
+    );
+    // A branch the trace no longer lists has no name; the reason of a failure is spelled out.
+    expect(lines[3]).toMatch(
+      /^rpl_2\s+br_other\s+-\s+failed\s+\S+\s+20ms\s+0\s+interrupted by an API restart$/,
+    );
+    expect(lines[4]).toMatch(/^rpl_3\s+br_fork\s+limit-100\s+running\s+\S+\s+-\s+0$/);
+    expect(lines[5]).toBe("3 replay(s), 1 failed, 1 not finished");
+    expect(lines[6]).toBe("run a failed one again with: shadow replay <branchId>");
+
+    const onlyFailed = fakeApi(routes([done, failed, running]));
+    expect(await runWith(onlyFailed, ["replays", "trc_1", "--failed"])).toBe(0);
+    const failedText = onlyFailed.captured.out.join("\n");
+    expect(failedText).toContain("rpl_2");
+    expect(failedText).not.toMatch(/rpl_1|rpl_3/);
+    expect(failedText).toContain("1 replay(s), 1 failed");
+    expect(failedText).not.toContain("not finished");
+
+    const ofBranch = fakeApi(routes([done, failed, running]));
+    expect(await runWith(ofBranch, ["replays", "trc_1", "--branch", "br_fork"])).toBe(0);
+    const branchText = ofBranch.captured.out.join("\n");
+    expect(branchText).toMatch(/rpl_1[\s\S]*rpl_3/);
+    expect(branchText).not.toContain("rpl_2");
+    expect(branchText).toContain("2 replay(s), 0 failed, 1 not finished");
+    expect(branchText).not.toContain("shadow replay <branchId>");
+
+    // JSON carries the matching replays as the API gave them and asks for nothing else.
+    const asJson = fakeApi(routes([done, failed, running]));
+    expect(await runWith(asJson, ["replays", "trc_1", "--failed", "--json"])).toBe(0);
+    expect(JSON.parse(asJson.captured.out.join("\n"))).toEqual({ items: [failed] });
+    expect(asJson.captured.calls.map((c) => new URL(c.url).pathname)).toEqual([
+      "/api/v1/traces/trc_1/replays",
+    ]);
+
+    const none = fakeApi(routes([]));
+    expect(await runWith(none, ["replays", "trc_1"])).toBe(0);
+    expect(none.captured.out).toEqual(["no replays"]);
+    const noMatch = fakeApi(routes([done]));
+    expect(await runWith(noMatch, ["replays", "trc_1", "--failed"])).toBe(0);
+    expect(noMatch.captured.out).toEqual(["no matching replays"]);
+
+    // An unknown trace is the API's 404, reported with the exit code for it.
+    const missing = fakeApi({});
+    expect(await runWith(missing, ["replays", "trc_missing"])).toBe(4);
+  });
 });
