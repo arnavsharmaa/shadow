@@ -781,6 +781,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Deleting a branch deletes the comparisons made with it or with the branches forked from it,
+  and the answer says how many (`comparisons`). They used to stay listed under the trace, and
+  under the other trace of a cross-trace comparison, as results about branches that no longer
+  existed.
 - A replay whose branch or trace is deleted while it runs answers `409 conflict` saying so.
   It used to answer `500`, count as a failed replay and post a `replay.failed` notification
   for a branch that no longer existed.

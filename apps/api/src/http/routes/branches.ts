@@ -42,7 +42,7 @@ export const branchRoutes: FastifyPluginAsyncZod = async (app) => {
       targetType: "branch",
       targetId: branch.id,
       traceId: branch.traceId,
-      details: { name: branch.name, deleted: result.deleted },
+      details: { name: branch.name, deleted: result.deleted, comparisons: result.comparisons },
     });
     return result;
   });

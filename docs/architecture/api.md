@@ -721,8 +721,9 @@ Body `{ name?, metadata? }`. Returns the updated `Branch`. CLI: `shadow branches
 
 ### `DELETE /api/v1/branches/:branchId`
 
-Deletes a forked branch and all its descendants: `{ deleted: ["br_…"] }`. `422 root_branch` for
-the root. CLI: `shadow branches delete <branchId...> --yes`, which says which branches went
+Deletes a forked branch and all its descendants: `{ deleted: ["br_…"], comparisons: 2 }`. The
+comparisons made with any of the deleted branches are deleted with them, on either side and
+from other traces too; `comparisons` says how many. `422 root_branch` for the root. CLI: `shadow branches delete <branchId...> --yes`, which says which branches went
 with each one.
 
 ### `GET /api/v1/branches/:branchId/events`

@@ -18,8 +18,16 @@ import type {
   ReplayMode,
   ShadowEvent,
 } from "@shadow/schemas";
-import { and, asc, eq, gt, inArray, ne } from "drizzle-orm";
-import { branches, events, forks, replays, stateSnapshots, traces } from "../db/schema.js";
+import { and, asc, eq, gt, inArray, ne, or } from "drizzle-orm";
+import {
+  branches,
+  comparisons,
+  events,
+  forks,
+  replays,
+  stateSnapshots,
+  traces,
+} from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import { chunk, type ServiceContext } from "./context.js";
 import {
@@ -76,11 +84,15 @@ export async function updateBranch(
   return getBranch(ctx, branchId);
 }
 
-/** Delete a forked branch and all of its descendants. */
+/**
+ * Delete a forked branch and all of its descendants, with the comparisons made with any of
+ * them: a comparison is a stored result about two branches, and reads as current for as long
+ * as it is listed.
+ */
 export async function deleteBranch(
   ctx: ServiceContext,
   branchId: string,
-): Promise<{ deleted: string[] }> {
+): Promise<{ deleted: string[]; comparisons: number }> {
   const row = await getBranchRow(ctx, branchId);
   const trace = await getTraceRow(ctx, row.traceId);
   if (trace.rootBranchId === branchId)
@@ -98,15 +110,21 @@ export async function deleteBranch(
     }
   }
   const ids = [...toDelete];
-  await ctx.handle.db.transaction(async (tx) => {
+  const comparisonCount = await ctx.handle.db.transaction(async (tx) => {
     await tx.delete(forks).where(inArray(forks.childBranchId, ids));
+    // Either side, so that comparisons made from another trace go as well.
+    const compared = await tx
+      .delete(comparisons)
+      .where(or(inArray(comparisons.baseBranchId, ids), inArray(comparisons.targetBranchId, ids)))
+      .returning({ id: comparisons.id });
     await tx.delete(branches).where(inArray(branches.id, ids));
     await tx
       .update(traces)
       .set({ branchCount: all.length - ids.length, updatedAt: iso(new Date(ctx.clock.now())) })
       .where(eq(traces.id, row.traceId));
+    return compared.length;
   });
-  return { deleted: ids };
+  return { deleted: ids, comparisons: comparisonCount };
 }
 
 /** Create a child branch diverging before `forkEventId`, with overrides. */
