@@ -716,8 +716,10 @@ call and state differences). CLI: `shadow traces export <id> --markdown [--max-e
 
 ### `PATCH /api/v1/branches/:branchId`
 
-Body `{ name?, metadata? }`. Returns the updated `Branch`. CLI: `shadow branches rename
-<branchId> <name>`.
+Body `{ name?, metadata? }`. Returns the updated `Branch`. A name is unique within its trace:
+`409 conflict` when another branch of the trace has it (`details.branchId` says which), as
+when a fork is created with a name that is taken. Spaces around a name are dropped, here and
+wherever a fork is named. CLI: `shadow branches rename <branchId> <name>`.
 
 ### `DELETE /api/v1/branches/:branchId`
 

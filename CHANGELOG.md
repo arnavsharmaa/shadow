@@ -781,6 +781,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Renaming a branch to the name of another branch of its trace answers `409 conflict`, as
+  creating a fork with that name always did. Two branches could end up with one name, which
+  the branch graph, comparisons and `shadow branches list` then showed twice with nothing to
+  tell them apart. Spaces around a branch name are dropped, so `fork-1 ` is not a second name.
 - Deleting a branch deletes the comparisons made with it or with the branches forked from it,
   and the answer says how many (`comparisons`). They used to stay listed under the trace, and
   under the other trace of a cross-trace comparison, as results about branches that no longer

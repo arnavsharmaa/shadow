@@ -224,7 +224,8 @@ export const createForkBodySchema = z.object({
   /** Event after which the new branch diverges. */
   forkEventId: idSchema,
   parentBranchId: idSchema.optional(),
-  name: z.string().min(1).max(128).optional(),
+  /** Branch name, unique within the trace; surrounding spaces are dropped. */
+  name: z.string().trim().min(1).max(128).optional(),
   overrides: z.array(overrideSchema).max(200).default([]),
   metadata: jsonObjectSchema.optional(),
 });
@@ -296,7 +297,7 @@ export const batchCounterfactualBodySchema = z
     }),
     overrides: z.array(overrideSchema).min(1).max(200),
     /** Branch name given to every fork (default: the next `fork-N` of each trace). */
-    branchName: z.string().min(1).max(128).optional(),
+    branchName: z.string().trim().min(1).max(128).optional(),
     status: traceStatusSchema.optional(),
     /** Only traces that ended with this outcome kind (`none`: no outcome), as the list filters. */
     outcome: z.string().min(1).max(64).optional(),
@@ -724,7 +725,7 @@ export const forkMatrixBodySchema = z.object({
     .array(
       z.object({
         /** Branch name; defaults to the next `fork-N`. */
-        name: z.string().min(1).max(128).optional(),
+        name: z.string().trim().min(1).max(128).optional(),
         overrides: z.array(overrideSchema).min(1).max(200),
       }),
     )
@@ -736,7 +737,8 @@ export const forkMatrixBodySchema = z.object({
 export type ForkMatrixBody = z.infer<typeof forkMatrixBodySchema>;
 
 export const updateBranchBodySchema = z.object({
-  name: z.string().min(1).max(128).optional(),
+  /** Unique within the trace, like the name a fork is created with; surrounding spaces are dropped. */
+  name: z.string().trim().min(1).max(128).optional(),
   metadata: jsonObjectSchema.optional(),
 });
 

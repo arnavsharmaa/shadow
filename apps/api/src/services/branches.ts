@@ -76,7 +76,28 @@ export async function updateBranch(
   branchId: string,
   patch: { name?: string; metadata?: JsonObject },
 ): Promise<Branch> {
-  await getBranchRow(ctx, branchId);
+  const row = await getBranchRow(ctx, branchId);
+  if (patch.name !== undefined && patch.name !== row.name) {
+    // The name is how a branch is told apart in the graph, in comparisons and in lists, and a
+    // fork cannot be created with a name that is taken either.
+    const [clash] = await ctx.handle.db
+      .select({ id: branches.id })
+      .from(branches)
+      .where(
+        and(
+          eq(branches.traceId, row.traceId),
+          eq(branches.name, patch.name),
+          ne(branches.id, branchId),
+        ),
+      )
+      .limit(1);
+    if (clash) {
+      throw ApiError.conflict(`a branch named '${patch.name}' already exists`, {
+        name: patch.name,
+        branchId: clash.id,
+      });
+    }
+  }
   const set: Partial<typeof branches.$inferInsert> = { updatedAt: iso(new Date(ctx.clock.now())) };
   if (patch.name !== undefined) set.name = patch.name;
   if (patch.metadata !== undefined) set.metadata = patch.metadata;
