@@ -781,6 +781,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Comparing a branch while it is being replayed answers `409 conflict`. The comparison used to
+  be computed from the branch as the replay had emptied it, and was stored and listed as if the
+  fork had done nothing after its fork point.
 - Renaming a branch to the name of another branch of its trace answers `409 conflict`, as
   creating a fork with that name always did. Two branches could end up with one name, which
   the branch graph, comparisons and `shadow branches list` then showed twice with nothing to

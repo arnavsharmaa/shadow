@@ -16,6 +16,17 @@ export async function createComparison(
   const target = toBranch(await getBranchRow(ctx, input.targetBranchId));
   if (base.id === target.id)
     throw ApiError.unprocessable("same_branch", "choose two different branches");
+  // A replay first discards what the branch held and stores its events only once it has run.
+  // Compared in between, the branch would be a fork that did nothing, and that result would
+  // be stored as if it were the comparison.
+  for (const branch of [base, target]) {
+    if (branch.status === "replaying") {
+      throw ApiError.conflict(
+        `branch ${branch.id} is being replayed; compare it once the replay has finished`,
+        { branchId: branch.id, status: "replaying" },
+      );
+    }
+  }
   // Branches of different traces share no prefix, so every step is aligned by content:
   // this is how two separately recorded runs of an agent are compared.
   const crossTrace = base.traceId !== target.traceId;

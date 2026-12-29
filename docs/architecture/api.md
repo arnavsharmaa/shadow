@@ -1256,6 +1256,9 @@ exported with either). Computes and stores the comparison; returns `201 Comparis
 }
 ```
 
+`409 conflict` while either branch is being replayed (`details.branchId` says which): its
+events are stored only once the replay has run, so there is nothing yet to compare.
+
 See [Branch comparison](../concepts/branch-comparison.md) for the `ComparisonResult` structure.
 
 ### `GET /api/v1/comparisons/:comparisonId`
