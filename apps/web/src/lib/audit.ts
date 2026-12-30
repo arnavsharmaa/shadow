@@ -12,6 +12,7 @@ const LABELS: Record<string, string> = {
   "branch.updated": "renamed or edited a branch",
   "branch.deleted": "deleted a branch",
   "comparison.created": "compared branches",
+  "comparison.deleted": "deleted a comparison",
   "artifact.created": "attached an artifact",
   "batch.run": "ran a batch counterfactual",
   "batch.queued": "queued a batch job",
@@ -101,6 +102,10 @@ export function describeAudit(entry: AuditEntry): string {
         ? `renamed ${entry.targetId} to ${changes.name}`
         : `edited branch ${entry.targetId}`;
     }
+    case "comparison.deleted":
+      return typeof d.base === "string" && typeof d.target === "string"
+        ? `deleted the comparison of ${d.base} with ${d.target}`
+        : "deleted a comparison";
     case "artifact.created":
       return `attached ${String(d.kind ?? "an artifact")}${name ? ` "${name}"` : ""}`;
     case "traces.pruned":

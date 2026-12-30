@@ -1,12 +1,12 @@
 "use client";
 
-import { api } from "@/lib/api";
+import { api, ApiRequestError } from "@/lib/api";
 import { relativeTime } from "@/lib/format";
 import type { Comparison } from "@shadow/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
+import { Badge, Button, Dialog, EmptyState, ErrorState, Skeleton } from "../ui/primitives";
 
 type OutcomeFilter = "changed" | "same";
 
@@ -17,10 +17,36 @@ const OUTCOME_FILTERS: { value: OutcomeFilter; label: string }[] = [
 
 /**
  * Saved comparisons involving this trace, newest first, optionally only those whose two
- * branches ended differently or alike, with a CSV download of what is listed.
+ * branches ended differently or alike, with a CSV download of what is listed. Each can be
+ * deleted; its branches stay.
  */
 export function ComparisonList({ traceId }: { traceId: string }) {
+  const queryClient = useQueryClient();
   const [outcome, setOutcome] = useState<OutcomeFilter | undefined>(undefined);
+  const [deleting, setDeleting] = useState<Comparison | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = async () => {
+    if (!deleting) return;
+    setBusy(true);
+    setDeleteError(null);
+    try {
+      await api.deleteComparison(deleting.id).catch((error: unknown) => {
+        // Already deleted elsewhere: the list only has to catch up.
+        if (!(error instanceof ApiRequestError && error.status === 404)) throw error;
+      });
+      await Promise.all([
+        // Every filter of the list, and the count on the tab.
+        queryClient.invalidateQueries({ queryKey: ["comparisons", traceId] }),
+        queryClient.invalidateQueries({ queryKey: ["audit", traceId] }),
+      ]);
+      setDeleting(null);
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
   const comparisons = useQuery({
     // Unfiltered, this is the query the tab's count already made.
     queryKey: outcome ? ["comparisons", traceId, outcome] : ["comparisons", traceId],
@@ -79,20 +105,72 @@ export function ComparisonList({ traceId }: { traceId: string }) {
       ) : (
         <ul className="divide-y divide-border" data-testid="comparison-list">
           {items.map((c) => (
-            <ComparisonRow key={c.id} comparison={c} traceId={traceId} />
+            <ComparisonRow
+              key={c.id}
+              comparison={c}
+              traceId={traceId}
+              onDelete={() => {
+                setDeleteError(null);
+                setDeleting(c);
+              }}
+            />
           ))}
         </ul>
       )}
+      <Dialog
+        open={deleting !== null}
+        onClose={() => setDeleting(null)}
+        title="Delete comparison"
+        width="max-w-md"
+        testId="delete-comparison-dialog"
+      >
+        <div className="space-y-3 p-4 text-[12px]">
+          <p>
+            Delete the comparison of{" "}
+            <span className="mono font-semibold">{deleting?.result.base.name}</span> with{" "}
+            <span className="mono font-semibold">{deleting?.result.target.name}</span>
+            {deleting ? ` made ${relativeTime(deleting.createdAt)}` : ""}? Both branches and their
+            events are kept, and they can be compared again.
+          </p>
+          {deleteError && (
+            <p role="alert" className="text-err" data-testid="delete-comparison-error">
+              {deleteError}
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void remove()}
+              disabled={busy}
+              data-testid="confirm-delete-comparison"
+            >
+              Delete comparison
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </>
   );
 }
 
-function ComparisonRow({ comparison, traceId }: { comparison: Comparison; traceId: string }) {
+function ComparisonRow({
+  comparison,
+  traceId,
+  onDelete,
+}: {
+  comparison: Comparison;
+  traceId: string;
+  onDelete: () => void;
+}) {
   const r = comparison.result;
   const crossTrace = comparison.targetTraceId !== null && comparison.targetTraceId !== traceId;
   const otherTrace = comparison.traceId !== traceId;
   return (
     <li
+      className="relative"
       data-testid="comparison-row"
       data-comparison-id={comparison.id}
       data-outcome={r.outcome.changed ? "changed" : "same"}
@@ -102,7 +180,8 @@ function ComparisonRow({ comparison, traceId }: { comparison: Comparison; traceI
         className="block px-3 py-2 text-[12px] hover:bg-hover"
         data-testid="comparison-link"
       >
-        <div className="flex items-center gap-2">
+        {/* Room on the first line for the Delete button, which sits over the row's corner. */}
+        <div className="flex items-center gap-2 pr-16">
           <span className="mono font-medium">{r.base.name}</span>
           <span className="text-fg-faint">vs</span>
           <span className="mono font-medium">{r.target.name}</span>
@@ -128,6 +207,16 @@ function ComparisonRow({ comparison, traceId }: { comparison: Comparison; traceI
           </span>
         </div>
       </Link>
+      <Button
+        size="xs"
+        variant="ghost"
+        className="absolute right-2 top-1.5"
+        onClick={onDelete}
+        aria-label={`Delete the comparison of ${r.base.name} with ${r.target.name} made ${relativeTime(comparison.createdAt)}`}
+        data-testid="comparison-delete"
+      >
+        Delete
+      </Button>
     </li>
   );
 }

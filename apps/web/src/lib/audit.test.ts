@@ -94,6 +94,16 @@ describe("describeAudit", () => {
     ).toBe("added 2 trace(s) to collection incident");
   });
 
+  it("names the two branches of a deleted comparison", () => {
+    expect(
+      describeAudit(
+        entry("comparison.deleted", { base: "main", target: "limit-100", baseBranchId: "br_1" }),
+      ),
+    ).toBe("deleted the comparison of main with limit-100");
+    // An entry without the names still reads as a sentence.
+    expect(describeAudit(entry("comparison.deleted", {}))).toBe("deleted a comparison");
+  });
+
   it("says how many share links one revoke-all closed", () => {
     expect(describeAudit(entry("share.revoked", { count: 3, shareIds: ["a", "b", "c"] }))).toBe(
       "revoked 3 share links at once",

@@ -479,6 +479,8 @@ export const api = {
     request<Comparison>("POST", "/api/v1/comparisons", { baseBranchId, targetBranchId }),
   comparison: (comparisonId: string) =>
     request<Comparison>("GET", `/api/v1/comparisons/${encodeURIComponent(comparisonId)}`),
+  deleteComparison: (comparisonId: string) =>
+    request<void>("DELETE", `/api/v1/comparisons/${encodeURIComponent(comparisonId)}`),
   agentTrend: (
     agent: string,
     filter: {

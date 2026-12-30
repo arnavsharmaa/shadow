@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- Each comparison on the Comparisons tab of a trace has a Delete button, which asks first and
+  keeps both branches. The Activity tab and the Audit page say which two branches the deleted
+  comparison was of.
 - `shadow comparisons delete <comparisonId...> --yes` deletes saved comparisons. It reports
   each one it could not delete and goes on with the rest.
 - `DELETE /api/v1/comparisons/:comparisonId` deletes one stored comparison, audited as

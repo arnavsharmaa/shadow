@@ -503,6 +503,60 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page).toHaveURL(/compare\?comparison=cmp_/);
   });
 
+  test("a saved comparison can be deleted from the trace", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    // A comparison of its own, so that the seeded ones stay for the other tests.
+    const trace = (await (
+      await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}`)
+    ).json()) as { branches: { id: string; name: string; parentBranchId: string | null }[] };
+    const root = trace.branches.find((b) => b.parentBranchId === null);
+    const fork = trace.branches.find((b) => b.parentBranchId !== null);
+    if (!root || !fork) throw new Error("the refund trace has no fork to compare");
+    const created = await request.post(`${apiUrl}/api/v1/comparisons`, {
+      data: { baseBranchId: fork.id, targetBranchId: root.id },
+    });
+    expect(created.status()).toBe(201);
+    const comparison = (await created.json()) as { id: string };
+
+    await openRefundTrace(page);
+    await page.getByTestId("tab-comparisons").click();
+    const rows = page.locator('[data-testid="comparison-row"]');
+    const row = page.locator(
+      `[data-testid="comparison-row"][data-comparison-id="${comparison.id}"]`,
+    );
+    await expect(row).toBeVisible();
+    const before = await rows.count();
+    await expect(page.getByTestId("tab-comparisons")).toContainText(`(${before})`);
+
+    // Cancelling keeps it.
+    const dialog = page.getByTestId("delete-comparison-dialog");
+    await row.getByTestId("comparison-delete").click();
+    await expect(dialog).toContainText(`Delete the comparison of ${fork.name} with ${root.name}`);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toBeVisible();
+
+    await row.getByTestId("comparison-delete").click();
+    await dialog.getByTestId("confirm-delete-comparison").click();
+    await expect(dialog).toBeHidden();
+    await expect(row).toHaveCount(0);
+    await expect(rows).toHaveCount(before - 1);
+    await expect(page.getByTestId("tab-comparisons")).toContainText(`(${before - 1})`);
+    expect((await request.get(`${apiUrl}/api/v1/comparisons/${comparison.id}`)).status()).toBe(404);
+    // The two branches are still there.
+    for (const branch of [root, fork]) {
+      expect((await request.get(`${apiUrl}/api/v1/branches/${branch.id}`)).status()).toBe(200);
+    }
+
+    // The Activity tab says what was deleted, and by whom.
+    await page.getByTestId("tab-activity").click();
+    const activity = page.locator('[data-testid="activity-row"]').first();
+    await expect(activity).toContainText(
+      `deleted the comparison of ${fork.name} with ${root.name}`,
+    );
+    await expect(activity).toContainText("web");
+  });
+
   test("the branches tab says how each fork's last replay went", async ({ page }) => {
     await openRefundTrace(page);
     await page.getByTestId("tab-branches").click();
