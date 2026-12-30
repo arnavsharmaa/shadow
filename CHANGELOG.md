@@ -11,6 +11,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `GET /api/v1/comparisons?stale=true` lists only the comparisons that a later replay has
+  overtaken and `stale=false` only the current ones, as JSON pages or CSV. `shadow comparisons
+  list --outdated` and `--current` ask for them, which with `--json` gives the ids to hand to
+  `shadow comparisons delete`.
 - `shadow comparisons list` writes `outdated` next to the outcome of a comparison whose branch
   was replayed after it was made and counts them under the table; `shadow comparisons show`
   says so under the title, with the `shadow compare` command that compares the two again.

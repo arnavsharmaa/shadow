@@ -1219,14 +1219,17 @@ stored are never held. Requires the bearer token when `SHADOW_API_TOKEN` is set.
 
 ## Comparisons
 
-### `GET /api/v1/comparisons?traceId=&branchId=&outcome=&limit=&format=`
+### `GET /api/v1/comparisons?traceId=&branchId=&outcome=&stale=&limit=&format=`
 
 `{ items: Comparison[], nextCursor }`, newest first, keyset-paginated (`limit` 1–1000, default
 200; pass `nextCursor` back as `cursor`). `branchId` matches either side;
 `traceId` matches the base trace or the target trace of a cross-trace comparison.
 `outcome=changed` keeps the comparisons whose target ended with a different outcome than the
 base and `outcome=same` the ones where it did not: which forks changed how the run ended.
-CLI: `shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same]`; without
+`stale=true` keeps the comparisons that a later replay of one of their branches has overtaken
+(see `stale` under `POST /comparisons`) and `stale=false` the ones that are still current.
+CLI: `shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same]
+[--outdated|--current]`; without
 a trace it lists comparisons across traces, with a `TRACE` column for the base's trace.
 
 The Comparisons tab of a trace has the `outcome` filter and a Download CSV link for what it

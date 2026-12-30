@@ -4440,6 +4440,8 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       "only comparisons whose outcome is 'changed' or 'same'",
       comparisonOutcome,
     )
+    .option("--outdated", "only comparisons made before one of their branches was replayed again")
+    .option("--current", "only comparisons that no later replay has overtaken")
     .option("--limit <n>", "maximum rows", positiveInt, 50)
     .option("--json", "print JSON")
     .option("--csv", "export every matching comparison as CSV (newest first, up to 5,000)")
@@ -4450,13 +4452,23 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         opts: {
           branch?: string;
           outcome?: string;
+          outdated?: boolean;
+          current?: boolean;
           limit: number;
           json?: boolean;
           csv?: boolean;
           out?: string;
         },
       ) => {
-        const filters = { traceId, branchId: opts.branch, outcome: opts.outcome };
+        if (opts.outdated && opts.current) {
+          throw new CliError("--outdated and --current exclude each other", EXIT.usage);
+        }
+        const filters = {
+          traceId,
+          branchId: opts.branch,
+          outcome: opts.outcome,
+          stale: opts.outdated ? "true" : opts.current ? "false" : undefined,
+        };
         if (opts.csv || opts.out) {
           const { bytes, headers } = await client().download(
             "/api/v1/comparisons",

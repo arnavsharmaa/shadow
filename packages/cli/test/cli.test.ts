@@ -4229,6 +4229,16 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["comparisons", "list", "trc_1", "--outcome", "same"])).toBe(0);
     expect(lastParams()).toEqual({ traceId: "trc_1", outcome: "same", limit: "50" });
     expect(await runWith(api, ["comparisons", "list", "--outcome", "different"])).toBe(2);
+
+    // --outdated and --current ask the API for one kind; together they are a usage error.
+    expect(await runWith(api, ["comparisons", "list", "trc_1", "--outdated"])).toBe(0);
+    expect(lastParams()).toEqual({ traceId: "trc_1", stale: "true", limit: "50" });
+    expect(await runWith(api, ["comparisons", "list", "--current", "--outcome", "same"])).toBe(0);
+    expect(lastParams()).toEqual({ outcome: "same", stale: "false", limit: "50" });
+    const asked = api.captured.calls.length;
+    expect(await runWith(api, ["comparisons", "list", "--outdated", "--current"])).toBe(2);
+    expect(api.captured.err.at(-1)).toContain("--outdated and --current exclude each other");
+    expect(api.captured.calls).toHaveLength(asked);
   });
 
   it("exports saved comparisons as CSV to stdout or a file", async () => {
@@ -4263,6 +4273,8 @@ describe("shadow cli", () => {
     );
     expect(lastParams()).toEqual({ branchId: "br_main", format: "csv" });
     expect(api.captured.out.at(-1)).toBe(`wrote 2 comparisons to ${file}`);
+    expect(await runWith(api, ["comparisons", "list", "trc_1", "--outdated", "--csv"])).toBe(0);
+    expect(lastParams()).toEqual({ traceId: "trc_1", stale: "true", format: "csv" });
     expect(await readFile(file, "utf8")).toBe(csv);
 
     // A capped export says so on stderr.

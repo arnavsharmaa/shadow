@@ -110,4 +110,75 @@ describe("comparisons of a branch that was replayed again", () => {
     expect(exported.comparisons.length).toBeGreaterThan(0);
     expect(exported.comparisons.every((comparison) => !("stale" in comparison))).toBe(true);
   });
+
+  it("can be listed on their own, page by page, and so can the current ones", async () => {
+    const scenario = await ingestRefundScenario(t, "trc_comparison_stale_filter", {
+      seed: "trc_comparison_stale_filter",
+    });
+    const compare = async (targetBranchId: string): Promise<string> => {
+      const response = await t.app.inject({
+        method: "POST",
+        url: "/api/v1/comparisons",
+        payload: { baseBranchId: scenario.rootBranchId, targetBranchId },
+      });
+      expect(response.statusCode, response.body).toBe(201);
+      return json<Comparison>(response).id;
+    };
+    const forked = await forkReplayCompare(t, scenario, { name: "replayed-twice" });
+    const steady = await forkReplayCompare(t, scenario, { name: "replayed-once" });
+    const overtaken = [forked.comparison.id, await compare(forked.branch.id)];
+    overtaken.push(await compare(forked.branch.id));
+    await tick();
+    expect(
+      (await t.app.inject({ method: "POST", url: `/api/v1/branches/${forked.branch.id}/replay` }))
+        .statusCode,
+    ).toBe(201);
+    await tick();
+    const current = [steady.comparison.id, await compare(forked.branch.id)];
+
+    const list = async (
+      query: string,
+    ): Promise<{ items: Comparison[]; nextCursor: string | null }> =>
+      json(await t.app.inject({ url: `/api/v1/comparisons?traceId=${scenario.traceId}${query}` }));
+    const ids = (items: Comparison[]) => items.map((comparison) => comparison.id).sort();
+    const stale = await list("&stale=true");
+    expect(ids(stale.items)).toEqual([...overtaken].sort());
+    expect(stale.items.every((comparison) => comparison.stale === true)).toBe(true);
+    const fresh = await list("&stale=false");
+    expect(ids(fresh.items)).toEqual([...current].sort());
+    expect(fresh.items.every((comparison) => comparison.stale === false)).toBe(true);
+    expect((await list("")).items).toHaveLength(5);
+
+    // The filter is applied before the page is cut, so every page is full and none is skipped.
+    const paged: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page = await list(`&stale=true&limit=2${cursor ? `&cursor=${cursor}` : ""}`);
+      paged.push(...page.items.map((comparison) => comparison.id));
+      cursor = page.nextCursor;
+      pages++;
+    } while (cursor && pages < 5);
+    expect(pages).toBe(2);
+    expect([...paged].sort()).toEqual([...overtaken].sort());
+
+    // It combines with the other filters, and narrows the CSV export too.
+    expect(ids((await list(`&stale=true&branchId=${steady.branch.id}`)).items)).toEqual([]);
+    expect(ids((await list(`&stale=false&branchId=${forked.branch.id}`)).items)).toEqual([
+      current[1],
+    ]);
+    const csv = await t.app.inject({
+      url: `/api/v1/comparisons?traceId=${scenario.traceId}&stale=true&format=csv`,
+    });
+    expect(
+      csv.body
+        .trim()
+        .split("\r\n")
+        .slice(1)
+        .map((line) => line.split(",")[0])
+        .sort(),
+    ).toEqual([...overtaken].sort());
+    const invalid = await t.app.inject({ url: "/api/v1/comparisons?stale=maybe" });
+    expect(invalid.statusCode).toBe(400);
+  });
 });

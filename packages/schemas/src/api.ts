@@ -780,6 +780,11 @@ export const comparisonListQuerySchema = cursorPageQuerySchema.extend({
   branchId: idSchema.optional(),
   /** Only comparisons whose target ended differently from the base (`changed`) or alike (`same`). */
   outcome: z.enum(["changed", "same"]).optional(),
+  /**
+   * Only comparisons that a later replay of one of their branches has overtaken (`true`), or
+   * only those that are still about the events on their branches (`false`).
+   */
+  stale: z.enum(["true", "false"]).optional(),
   /** `csv` answers every matching comparison (newest first, up to 5,000) as one row each. */
   format: z.enum(["json", "csv"]).default("json"),
 });

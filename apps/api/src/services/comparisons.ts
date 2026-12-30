@@ -149,6 +149,11 @@ export async function listComparisons(
     const changed = query.outcome === "changed" ? "true" : "false";
     filters.push(sql`${comparisons.result}->'outcome'->>'changed' = ${changed}`);
   }
+  if (query.stale) {
+    // The same rule as `withStaleness`, in the query, so that a page holds `limit` matches.
+    const overtaken = sql`exists (select 1 from ${replays} where ${replays.branchId} in (${comparisons.baseBranchId}, ${comparisons.targetBranchId}) and ${replays.startedAt} > ${comparisons.createdAt})`;
+    filters.push(query.stale === "true" ? overtaken : sql`not ${overtaken}`);
+  }
   const base = ctx.handle.db.select().from(comparisons);
   const rows = await (filters.length > 0 ? base.where(and(...filters)) : base)
     .orderBy(desc(comparisons.createdAt), desc(comparisons.id))
