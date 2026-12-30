@@ -270,6 +270,8 @@ export function BranchGraph({
                   size="xs"
                   variant="ghost"
                   onClick={() => {
+                    // What went wrong last time was about that attempt, on whichever branch.
+                    setError(null);
                     setRenaming(b);
                     setName(b.name);
                   }}
@@ -281,7 +283,10 @@ export function BranchGraph({
                   <Button
                     size="xs"
                     variant="ghost"
-                    onClick={() => setDeleting(b)}
+                    onClick={() => {
+                      setError(null);
+                      setDeleting(b);
+                    }}
                     aria-label={`Delete ${b.name}`}
                   >
                     Delete
@@ -323,7 +328,11 @@ export function BranchGraph({
             className="mono h-8 w-full rounded border border-border bg-bg px-2"
             autoFocus
           />
-          {error && <p className="text-err">{error}</p>}
+          {error && (
+            <p role="alert" className="text-err">
+              {error}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" type="button" onClick={() => setRenaming(null)}>
               Cancel
@@ -348,7 +357,11 @@ export function BranchGraph({
             forked from it? Its replayed events and comparisons are removed. The original execution
             is not affected.
           </p>
-          {error && <p className="text-err">{error}</p>}
+          {error && (
+            <p role="alert" className="text-err">
+              {error}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setDeleting(null)}>
               Cancel

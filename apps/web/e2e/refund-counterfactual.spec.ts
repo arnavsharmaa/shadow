@@ -177,7 +177,23 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await page.getByTestId("tab-branches").click();
     const after = page.getByTestId("branch-graph").locator('[data-testid="branch-node"]');
     await expect(after).toHaveCount(initial + 1);
+
+    // A name that another branch has is refused in the dialog, and the branch keeps its name.
+    await page.getByRole("button", { name: "Rename fork-temporary" }).click();
+    await rename.getByLabel("New name").fill("main");
+    await rename.getByRole("button", { name: "Save" }).click();
+    await expect(rename.getByRole("alert")).toHaveText("a branch named 'main' already exists");
+    await rename.getByRole("button", { name: "Cancel" }).click();
+    await expect(rename).toBeHidden();
+    await expect(page.getByRole("button", { name: "Rename fork-temporary" })).toBeVisible();
+    // The refusal was about that attempt: neither dialog shows it when opened next.
+    await page.getByRole("button", { name: "Rename fork-temporary" }).click();
+    await expect(rename.getByLabel("New name")).toHaveValue("fork-temporary");
+    await expect(rename.getByRole("alert")).toHaveCount(0);
+    await rename.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: "Delete fork-temporary" }).click();
+    await expect(page.getByTestId("delete-dialog")).toBeVisible();
+    await expect(page.getByTestId("delete-dialog").getByRole("alert")).toHaveCount(0);
     await page.getByTestId("confirm-delete").click();
     await expect(after).toHaveCount(initial);
   });

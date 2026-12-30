@@ -789,6 +789,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- The rename and delete dialogs of the Branches tab no longer open with the error of an
+  earlier attempt. A refused rename, for example to a name another branch has, used to show
+  again in whichever of the two dialogs was opened next, on any branch.
 - A scenario matrix with a variant name that a branch of the trace already has answers `409
   conflict` before it runs anything, naming every taken name. It used to fork, replay and
   compare the variants before the clash and then answer with the error, leaving those forks
