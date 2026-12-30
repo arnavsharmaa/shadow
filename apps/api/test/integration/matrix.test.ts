@@ -158,4 +158,82 @@ describe("POST /traces/:traceId/forks/matrix", () => {
     );
     expect(branches.items).toHaveLength(1);
   });
+
+  it("runs no variant when one of the names is taken", async () => {
+    const count = async (what: "branches" | "replays"): Promise<number> =>
+      json<{ items: unknown[] }>(
+        await t.app.inject({ url: `/api/v1/traces/${scenario.traceId}/${what}` }),
+      ).items.length;
+    const comparisons = async (): Promise<number> =>
+      json<{ items: unknown[] }>(
+        await t.app.inject({ url: `/api/v1/comparisons?traceId=${scenario.traceId}&limit=200` }),
+      ).items.length;
+    const names = async (): Promise<string[]> =>
+      json<{ items: Branch[] }>(
+        await t.app.inject({ url: `/api/v1/traces/${scenario.traceId}/branches` }),
+      ).items.map((b) => b.name);
+    const run = (variants: { name?: string }[]) =>
+      t.app.inject({
+        method: "POST",
+        url: `/api/v1/traces/${scenario.traceId}/forks/matrix`,
+        payload: {
+          forkEventId,
+          variants: variants.map((variant, index) => ({
+            ...variant,
+            overrides: [{ kind: "context", op: "set", key: "refundLimit", value: 60 + index }],
+          })),
+        },
+      });
+    const before = {
+      branches: await count("branches"),
+      replays: await count("replays"),
+      comparisons: await comparisons(),
+    };
+    const after = async () => ({
+      branches: await count("branches"),
+      replays: await count("replays"),
+      comparisons: await comparisons(),
+    });
+
+    // The first and third names are free; the matrix used to run them before it met the clash.
+    const clash = await run([
+      { name: "fresh-a" },
+      { name: "limit-100" },
+      { name: "fresh-b" },
+      { name: " limit-500 " },
+    ]);
+    expect(clash.statusCode, clash.body).toBe(409);
+    expect(json<ErrorEnvelope>(clash).error).toMatchObject({
+      code: "conflict",
+      message: "branch names 'limit-100', 'limit-500' are taken in this trace; no variant was run",
+      details: { names: ["limit-100", "limit-500"] },
+    });
+    expect(await after()).toEqual(before);
+    expect(await names()).not.toContain("fresh-a");
+
+    // A variant without a name takes the next fork-N, which a later variant cannot have too.
+    let n = 1;
+    while ((await names()).includes(`fork-${n}`)) n++;
+    const byDefault = await run([{}, { name: `fork-${n}` }]);
+    expect(byDefault.statusCode, byDefault.body).toBe(409);
+    expect(json<ErrorEnvelope>(byDefault).error).toMatchObject({
+      message: `branch name 'fork-${n}' is taken in this trace; no variant was run`,
+      details: { names: [`fork-${n}`] },
+    });
+    expect(await after()).toEqual(before);
+
+    // The other way round both get a name: the unnamed variant moves on to the next one.
+    const fine = await run([{ name: `fork-${n}` }, {}, { name: "fresh-a" }]);
+    expect(fine.statusCode, fine.body).toBe(201);
+    expect(json<MatrixResult>(fine).variants.map((v) => v.name)).toEqual([
+      `fork-${n}`,
+      `fork-${n + 1}`,
+      "fresh-a",
+    ]);
+    expect(await after()).toEqual({
+      branches: before.branches + 3,
+      replays: before.replays + 3,
+      comparisons: before.comparisons + 3,
+    });
+  });
 });

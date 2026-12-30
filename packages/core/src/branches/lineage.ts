@@ -91,7 +91,7 @@ export function buildBranchTree(branches: readonly Branch[]): BranchTreeNode[] {
 }
 
 /** Default name for the n-th fork in a trace: fork-1, fork-2, … */
-export function defaultBranchName(existing: readonly Branch[]): string {
+export function defaultBranchName(existing: readonly Pick<Branch, "name">[]): string {
   let n = 1;
   const names = new Set(existing.map((b) => b.name));
   while (names.has(`fork-${n}`)) n++;

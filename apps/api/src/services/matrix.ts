@@ -1,8 +1,10 @@
+import { defaultBranchName } from "@shadow/core";
 import type { Branch, FirstDivergence, ForkMatrixBody, Outcome, Replay } from "@shadow/schemas";
 import { ApiError } from "../errors.js";
 import { createForkForTrace, runReplay } from "./branches.js";
 import { createComparison } from "./comparisons.js";
 import type { ServiceContext } from "./context.js";
+import { listBranches } from "./events.js";
 import { getTraceSummary } from "./traces.js";
 
 export interface MatrixVariantResult {
@@ -100,6 +102,25 @@ export async function runForkMatrix(
   const names = body.variants.map((v) => v.name).filter((n): n is string => n !== undefined);
   if (new Set(names).size !== names.length) {
     throw ApiError.badRequest("variant names must be unique");
+  }
+  // Every name has to be free before the first fork is made. A clash found at the third variant
+  // would leave the first two behind, forked, replayed and compared, under a matrix that
+  // answered with an error. Variants without a name take the next `fork-N` as they are created,
+  // which a later variant may have asked for.
+  const known = (await listBranches(ctx, traceId)).map((b) => ({ name: b.name }));
+  const taken: string[] = [];
+  for (const variant of body.variants) {
+    if (variant.name !== undefined && known.some((b) => b.name === variant.name)) {
+      taken.push(variant.name);
+    }
+    known.push({ name: variant.name ?? defaultBranchName(known) });
+  }
+  if (taken.length > 0) {
+    const quoted = taken.map((n) => `'${n}'`).join(", ");
+    throw ApiError.conflict(
+      `${taken.length === 1 ? `branch name ${quoted} is` : `branch names ${quoted} are`} taken in this trace; no variant was run`,
+      { names: taken },
+    );
   }
 
   const variants: MatrixVariantResult[] = [];

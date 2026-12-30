@@ -789,6 +789,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A scenario matrix with a variant name that a branch of the trace already has answers `409
+  conflict` before it runs anything, naming every taken name. It used to fork, replay and
+  compare the variants before the clash and then answer with the error, leaving those forks
+  behind; running a matrix again with one new value did exactly that.
 - Comparing a branch while it is being replayed answers `409 conflict`. The comparison used to
   be computed from the branch as the replay had emptied it, and was stored and listed as if the
   fork had done nothing after its fork point.
