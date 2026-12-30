@@ -1264,7 +1264,9 @@ one of its branches was replayed after the comparison was made: a replay replace
 events, so the stored result is about events that are gone. Compare the branches again for a
 current one. It is worked out when the comparison is read, and is neither stored nor exported.
 The web app marks such a comparison `outdated` on the Comparisons tab, and its page says why
-and has a Compare again link.
+and has a Compare again link. `shadow comparisons list` writes `outdated` next to its outcome
+and `shadow comparisons show` says so under the title, with the command that compares the two
+branches again.
 
 `409 conflict` while either branch is being replayed (`details.branchId` says which): its
 events are stored only once the replay has run, so there is nothing yet to compare.

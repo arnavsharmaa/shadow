@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow comparisons list` writes `outdated` next to the outcome of a comparison whose branch
+  was replayed after it was made and counts them under the table; `shadow comparisons show`
+  says so under the title, with the `shadow compare` command that compares the two again.
 - The Comparisons tab of a trace marks a comparison `outdated` when one of its branches was
   replayed after it was made. Its page says so above the result and has a Compare again link,
   which compares the two branches as they are now.

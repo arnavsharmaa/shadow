@@ -149,6 +149,12 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
   const printComparison = (comparison: Comparison) => {
     const r = comparison.result;
     out(`${r.base.name} (original)  vs  ${r.target.name} (counterfactual)`);
+    if (comparison.stale === true) {
+      // Said before the numbers, which are about events that are no longer on the branch.
+      out(
+        `outdated: a branch was replayed after this comparison was made; compare again with \`shadow compare ${comparison.baseBranchId} ${comparison.targetBranchId}\``,
+      );
+    }
     out("");
     out(
       table(
@@ -4493,7 +4499,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
               ...(across ? [c.traceId] : []),
               c.result.base.name,
               `${c.result.target.name}${c.targetTraceId && c.targetTraceId !== traceId ? ` (${c.targetTraceId})` : ""}`,
-              c.result.outcome.changed ? "changed" : "same",
+              `${c.result.outcome.changed ? "changed" : "same"}${c.stale === true ? ", outdated" : ""}`,
               c.result.firstDivergence
                 ? truncate(
                     `#${c.result.firstDivergence.sequence} ${c.result.firstDivergence.summary}`,
@@ -4506,6 +4512,12 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
         out(
           `${page.items.length} comparison(s)${page.nextCursor ? " (more available; raise --limit)" : ""}`,
         );
+        const outdated = page.items.filter((c) => c.stale === true).length;
+        if (outdated > 0) {
+          out(
+            `${outdated} outdated: a branch was replayed after the comparison was made; compare the two branches again with \`shadow compare <baseBranchId> <targetBranchId>\``,
+          );
+        }
       },
     );
 

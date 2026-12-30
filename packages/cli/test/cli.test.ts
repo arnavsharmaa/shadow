@@ -4185,6 +4185,33 @@ describe("shadow cli", () => {
     expect(await runWith(none, ["comparisons", "list", "trc_1"])).toBe(0);
     expect(none.captured.out.join("\n")).toContain("no comparisons found");
 
+    // A comparison that a later replay overtook says so, in the list and when shown; the
+    // others read as before.
+    expect(text).not.toContain("outdated");
+    const overtaken = { ...comparison, stale: true };
+    const stale = fakeApi({
+      "GET /api/v1/comparisons": () => ({
+        body: {
+          items: [overtaken, { ...comparison, id: "cmp_2", stale: false }],
+          nextCursor: null,
+        },
+      }),
+      "GET /api/v1/comparisons/cmp_1": () => ({ body: overtaken }),
+    });
+    expect(await runWith(stale, ["comparisons", "list", "trc_1"])).toBe(0);
+    const rows = stale.captured.out.join("\n").split("\n");
+    expect(rows.find((line) => line.startsWith("cmp_1"))).toMatch(/\bchanged, outdated\s/);
+    expect(rows.find((line) => line.startsWith("cmp_2"))).not.toContain("outdated");
+    expect(rows.at(-2)).toBe("2 comparison(s)");
+    expect(rows.at(-1)).toBe(
+      "1 outdated: a branch was replayed after the comparison was made; compare the two branches again with `shadow compare <baseBranchId> <targetBranchId>`",
+    );
+    stale.captured.out.length = 0;
+    expect(await runWith(stale, ["comparisons", "show", "cmp_1"])).toBe(0);
+    expect(stale.captured.out[1]).toBe(
+      `outdated: a branch was replayed after this comparison was made; compare again with \`shadow compare ${comparison.baseBranchId} ${comparison.targetBranchId}\``,
+    );
+
     // Without a trace the list spans traces: the filters travel and each row names its trace.
     const lastParams = () =>
       Object.fromEntries(new URL(api.captured.calls.at(-1)?.url ?? "").searchParams);
