@@ -1061,8 +1061,8 @@ tree and event payloads) built only from the bundle, so it works without the API
 ## Audit log
 
 Every state-changing request is recorded: trace updates, deletions, imports and prunes, forks,
-matrices, replays, branch renames and deletions, comparisons, artifacts, batches (run, queued,
-cancelled) and shared views. Ingestion and trace creation are not, to keep the log about
+matrices, replays, branch renames and deletions, comparisons (made and deleted), artifacts,
+batches (run, queued, cancelled) and shared views. Ingestion and trace creation are not, to keep the log about
 decisions rather than traffic. Entries outlive the traces they mention.
 
 ### `GET /api/v1/audit?traceId=&action=&actor=&targetType=&targetId=&from=&to=&cursor=&limit=`
@@ -1258,6 +1258,12 @@ exported with either). Computes and stores the comparison; returns `201 Comparis
 
 `409 conflict` while either branch is being replayed (`details.branchId` says which): its
 events are stored only once the replay has run, so there is nothing yet to compare.
+
+### `DELETE /api/v1/comparisons/:comparisonId`
+
+Deletes one stored comparison and answers `204`; the branches it compared are not touched.
+`404` for an id that is not, or no longer, a comparison. Audited as `comparison.deleted` with
+the two branches and their names as they were compared.
 
 See [Branch comparison](../concepts/branch-comparison.md) for the `ComparisonResult` structure.
 

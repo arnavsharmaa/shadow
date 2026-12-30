@@ -7,7 +7,12 @@ import {
 import { comparisonReportMarkdown } from "@shadow/core";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createComparison, getComparison, listComparisons } from "../../services/comparisons.js";
+import {
+  createComparison,
+  deleteComparison,
+  getComparison,
+  listComparisons,
+} from "../../services/comparisons.js";
 import { audit } from "../audit.js";
 import { csvLine } from "../csv.js";
 
@@ -125,6 +130,29 @@ export const comparisonRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.send(comparisonReportMarkdown(comparison));
       }
       return comparison;
+    },
+  );
+
+  app.delete(
+    "/comparisons/:comparisonId",
+    { schema: { tags: ["comparisons"], params: z.object({ comparisonId: idSchema }) } },
+    async (request, reply) => {
+      const comparison = await deleteComparison(app.services, request.params.comparisonId);
+      await audit(app, request, {
+        action: "comparison.deleted",
+        targetType: "comparison",
+        targetId: comparison.id,
+        traceId: comparison.traceId,
+        // The names as they were compared: the entry outlives the comparison and the branches.
+        details: {
+          baseBranchId: comparison.baseBranchId,
+          targetBranchId: comparison.targetBranchId,
+          base: comparison.result.base.name,
+          target: comparison.result.target.name,
+          createdAt: comparison.createdAt,
+        },
+      });
+      return reply.status(204).send();
     },
   );
 };

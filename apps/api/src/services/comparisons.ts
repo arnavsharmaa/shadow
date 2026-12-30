@@ -72,6 +72,19 @@ export async function getComparison(
   return toComparison(row);
 }
 
+/** Delete one stored comparison; the branches it compared are left as they are. */
+export async function deleteComparison(
+  ctx: ServiceContext,
+  comparisonId: string,
+): Promise<Comparison> {
+  const [row] = await ctx.handle.db
+    .delete(comparisons)
+    .where(eq(comparisons.id, comparisonId))
+    .returning();
+  if (!row) throw ApiError.notFound("comparison", comparisonId);
+  return toComparison(row);
+}
+
 /** Newest first, keyset-paginated on (createdAt, id). */
 export async function listComparisons(
   ctx: ServiceContext,

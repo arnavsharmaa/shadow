@@ -250,6 +250,7 @@ export const AUDIT_ACTIONS = [
   "branch.updated",
   "branch.deleted",
   "comparison.created",
+  "comparison.deleted",
   "artifact.created",
   "artifact.deleted",
   "batch.run",

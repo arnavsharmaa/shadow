@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `DELETE /api/v1/comparisons/:comparisonId` deletes one stored comparison, audited as
+  `comparison.deleted`. A comparison could only be removed by deleting one of its branches or
+  the whole trace, so every comparison ever made of a branch stayed in its list.
 - `shadow branches list <traceId>` lists a trace's branches with the branch each was forked
   from and how its last replay went, `shadow branches rename <branchId> <name>` renames one
   and `shadow branches delete <branchId...> --yes` deletes forks with the branches forked
