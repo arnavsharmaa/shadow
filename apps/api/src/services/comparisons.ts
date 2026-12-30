@@ -1,7 +1,7 @@
 import { compareBranches } from "@shadow/core";
 import type { Comparison, ComparisonListQuery, Fork } from "@shadow/schemas";
-import { and, desc, eq, lt, or, sql, type SQL } from "drizzle-orm";
-import { comparisons, forks } from "../db/schema.js";
+import { and, desc, eq, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { comparisons, forks, replays } from "../db/schema.js";
 import { ApiError } from "../errors.js";
 import type { ServiceContext } from "./context.js";
 import { decodeRowCursor, encodeRowCursor } from "./cursors.js";
@@ -56,7 +56,34 @@ export async function createComparison(
   };
   await ctx.handle.db.insert(comparisons).values(row);
   ctx.metrics.comparisons.inc({ kind: crossTrace ? "cross_trace" : "branch" });
-  return toComparison({ ...row, result });
+  // Made from the events as they are now.
+  return { ...toComparison({ ...row, result }), stale: false };
+}
+
+/**
+ * Says of each comparison whether a later replay has overtaken it. A replay discards its
+ * branch's events and writes new ones, so a comparison made before it started is about events
+ * that are gone, however current it looks in a list.
+ */
+async function withStaleness(ctx: ServiceContext, items: Comparison[]): Promise<Comparison[]> {
+  if (items.length === 0) return items;
+  const branchIds = [...new Set(items.flatMap((c) => [c.baseBranchId, c.targetBranchId]))];
+  const rows = await ctx.handle.db
+    .select({ branchId: replays.branchId, last: sql<string | null>`max(${replays.startedAt})` })
+    .from(replays)
+    .where(inArray(replays.branchId, branchIds))
+    .groupBy(replays.branchId);
+  const lastReplay = new Map<string, number>();
+  for (const row of rows) {
+    if (row.last !== null) lastReplay.set(row.branchId, Date.parse(iso(row.last)));
+  }
+  return items.map((comparison) => {
+    const made = Date.parse(comparison.createdAt);
+    const stale = [comparison.baseBranchId, comparison.targetBranchId].some(
+      (branchId) => (lastReplay.get(branchId) ?? Number.NEGATIVE_INFINITY) > made,
+    );
+    return { ...comparison, stale };
+  });
 }
 
 export async function getComparison(
@@ -69,7 +96,8 @@ export async function getComparison(
     .where(eq(comparisons.id, comparisonId))
     .limit(1);
   if (!row) throw ApiError.notFound("comparison", comparisonId);
-  return toComparison(row);
+  const [comparison] = await withStaleness(ctx, [toComparison(row)]);
+  return comparison as Comparison;
 }
 
 /** Delete one stored comparison; the branches it compared are left as they are. */
@@ -128,7 +156,7 @@ export async function listComparisons(
   const page = rows.slice(0, query.limit);
   const last = page[page.length - 1];
   return {
-    items: page.map(toComparison),
+    items: await withStaleness(ctx, page.map(toComparison)),
     nextCursor:
       rows.length > query.limit && last
         ? encodeRowCursor({ createdAt: iso(last.createdAt), id: last.id })

@@ -37,6 +37,7 @@ const CSV_COLUMNS = [
   "tokensDelta",
   "durationMsDelta",
   "toolCallsDelta",
+  "stale",
 ] as const;
 
 /** One comparison as a spreadsheet row: who was compared, what changed and by how much. */
@@ -61,6 +62,7 @@ function csvRow(comparison: Comparison): unknown[] {
     r.metrics.totalTokens.delta,
     r.metrics.durationMs.delta,
     r.metrics.toolCalls.delta,
+    comparison.stale === true,
   ];
 }
 

@@ -106,6 +106,7 @@ For the canonical refund demo (`main` versus `fork-1` with `refundLimit = 100`):
   the wrong iterations when loop counts differ; the tool-call view by occurrence is the more
   precise lens in that case.
 - Comparisons are computed once and stored; if a branch is replayed again, create a new
-  comparison.
+  comparison. The API marks the earlier ones `stale: true` when it lists or returns them: they
+  describe the events the replay replaced.
 - `metrics.durationMs` is the timestamp range of each lineage, so a fork replayed with a virtual
   clock is comparable with the recorded branch only to the extent adapter latencies are realistic.

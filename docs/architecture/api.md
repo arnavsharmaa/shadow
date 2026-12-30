@@ -1234,7 +1234,8 @@ lists. `format=csv` returns every matching comparison as one `text/csv` document
 first, one row each: `id, createdAt, traceId, targetTraceId, baseBranchId, baseBranch,
 targetBranchId, targetBranch, outcome, baseOutcome, targetOutcome, policy, divergenceSequence,
 divergence, costDelta, tokensDelta, durationMsDelta, toolCallsDelta`, where `outcome` and
-`policy` are `changed` or `same` and the deltas are target minus base), following the cursors
+`policy` are `changed` or `same`, the deltas are target minus base and the last column is
+`stale`, `true` or `false`), following the cursors
 server-side up to 5,000 comparisons; `x-shadow-truncated: true` says more match. CLI: `shadow
 comparisons list [traceId] --csv [--out <file>]`, with the same filters.
 
@@ -1253,9 +1254,15 @@ exported with either). Computes and stores the comparison; returns `201 Comparis
   "baseBranchId": "br_main",
   "targetBranchId": "br_fork1",
   "createdAt": "…",
-  "result": ComparisonResult
+  "result": ComparisonResult,
+  "stale": false
 }
 ```
+
+`stale` is `true` on a comparison read later (`GET /comparisons`, `GET /comparisons/:id`) when
+one of its branches was replayed after the comparison was made: a replay replaces the branch's
+events, so the stored result is about events that are gone. Compare the branches again for a
+current one. It is worked out when the comparison is read, and is neither stored nor exported.
 
 `409 conflict` while either branch is being replayed (`details.branchId` says which): its
 events are stored only once the replay has run, so there is nothing yet to compare.

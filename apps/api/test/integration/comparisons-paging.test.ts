@@ -150,7 +150,7 @@ describe("comparison pagination", () => {
     expect(header).toBe(
       "id,createdAt,traceId,targetTraceId,baseBranchId,baseBranch,targetBranchId,targetBranch," +
         "outcome,baseOutcome,targetOutcome,policy,divergenceSequence,divergence," +
-        "costDelta,tokensDelta,durationMsDelta,toolCallsDelta",
+        "costDelta,tokensDelta,durationMsDelta,toolCallsDelta,stale",
     );
     // The CSV follows the cursors itself, newest first: `limit` only sizes the pages it reads.
     expect(rows.map((row) => row.split(",")[0])).toEqual(listed.map((c) => c.id));
@@ -165,7 +165,8 @@ describe("comparison pagination", () => {
       `${r.base.name},${first.targetBranchId},${r.target.name},changed,`;
     expect(rows[0]?.slice(0, start.length)).toBe(start);
     const m = r.metrics;
-    const end = `,${m.totalEstimatedCost.delta},${m.totalTokens.delta},${m.durationMs.delta},${m.toolCalls.delta}`;
+    // Neither branch was replayed since, so the comparison is current.
+    const end = `,${m.totalEstimatedCost.delta},${m.totalTokens.delta},${m.durationMs.delta},${m.toolCalls.delta},false`;
     expect(rows[0]?.slice(-end.length)).toBe(end);
 
     // The outcome filter narrows the rows like it narrows the JSON list.

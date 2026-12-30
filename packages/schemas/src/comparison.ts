@@ -173,5 +173,11 @@ export const comparisonSchema = z.object({
   targetBranchId: idSchema,
   createdAt: z.iso.datetime({ offset: true }),
   result: comparisonResultSchema,
+  /**
+   * Set by the API when it answers with a comparison, never stored or exported: `true` when one
+   * of the two branches was replayed after the comparison was made. A replay replaces its
+   * branch's events, so the result describes events that are no longer there.
+   */
+  stale: z.boolean().optional(),
 });
 export type Comparison = z.infer<typeof comparisonSchema>;

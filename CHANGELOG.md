@@ -11,6 +11,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- Comparisons carry `stale` when the API lists or returns them: `true` when one of the two
+  branches was replayed after the comparison was made, so that its result is about events the
+  replay replaced. The CSV export has it as its last column. Until now such a comparison read
+  exactly like a current one.
 - Each comparison on the Comparisons tab of a trace has a Delete button, which asks first and
   keeps both branches. The Activity tab and the Audit page say which two branches the deleted
   comparison was of.
