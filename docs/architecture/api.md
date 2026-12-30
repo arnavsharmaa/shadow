@@ -1263,6 +1263,8 @@ exported with either). Computes and stores the comparison; returns `201 Comparis
 one of its branches was replayed after the comparison was made: a replay replaces the branch's
 events, so the stored result is about events that are gone. Compare the branches again for a
 current one. It is worked out when the comparison is read, and is neither stored nor exported.
+The web app marks such a comparison `outdated` on the Comparisons tab, and its page says why
+and has a Compare again link.
 
 `409 conflict` while either branch is being replayed (`details.branchId` says which): its
 events are stored only once the replay has run, so there is nothing yet to compare.

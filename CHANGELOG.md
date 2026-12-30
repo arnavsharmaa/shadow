@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Comparisons tab of a trace marks a comparison `outdated` when one of its branches was
+  replayed after it was made. Its page says so above the result and has a Compare again link,
+  which compares the two branches as they are now.
 - Comparisons carry `stale` when the API lists or returns them: `true` when one of the two
   branches was replayed after the comparison was made, so that its result is about events the
   replay replaced. The CSV export has it as its last column. Until now such a comparison read

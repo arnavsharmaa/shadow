@@ -174,6 +174,7 @@ function ComparisonRow({
       data-testid="comparison-row"
       data-comparison-id={comparison.id}
       data-outcome={r.outcome.changed ? "changed" : "same"}
+      data-stale={comparison.stale ? "true" : "false"}
     >
       <Link
         href={`/traces/${encodeURIComponent(comparison.traceId)}/compare?comparison=${encodeURIComponent(comparison.id)}`}
@@ -200,6 +201,14 @@ function ComparisonRow({
               ? `outcome: ${r.outcome.base?.label ?? "-"} → ${r.outcome.target?.label ?? "-"}`
               : "same outcome"}
           </Badge>
+          {comparison.stale && (
+            <Badge
+              tone="warn"
+              title="A branch was replayed after this comparison was made, so it describes events that the replay replaced. Open it to compare the branches again."
+            >
+              <span data-testid="comparison-stale">outdated</span>
+            </Badge>
+          )}
           <span className="truncate" data-testid="comparison-divergence">
             {r.firstDivergence
               ? `diverges at #${r.firstDivergence.sequence}: ${r.firstDivergence.summary}`

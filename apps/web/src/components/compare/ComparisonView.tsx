@@ -125,6 +125,26 @@ function ComparisonBody({ traceId, comparison }: { traceId: string; comparison: 
         </div>
       </div>
 
+      {comparison.stale && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/40 bg-warn-bg px-3 py-1.5 text-[12px] text-warn"
+          data-testid="comparison-stale-notice"
+        >
+          <span>
+            Outdated: a branch was replayed after this comparison was made, so it describes events
+            that the replay replaced.
+          </span>
+          {/* Comparing by branch makes a new comparison of the events as they are now. */}
+          <Link
+            href={`/traces/${encodeURIComponent(traceId)}/compare?base=${encodeURIComponent(comparison.baseBranchId)}&target=${encodeURIComponent(comparison.targetBranchId)}`}
+            className="font-medium underline hover:no-underline"
+          >
+            Compare again
+          </Link>
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-auto">
         <div
           className="grid grid-cols-2 gap-px bg-border md:grid-cols-4 xl:grid-cols-7"

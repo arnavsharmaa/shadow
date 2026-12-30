@@ -573,6 +573,71 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(activity).toContainText("web");
   });
 
+  test("a comparison made before its branch was replayed again reads as outdated", async ({
+    page,
+    request,
+  }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const trace = (await (
+      await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}`)
+    ).json()) as { branches: { id: string; parentBranchId: string | null }[] };
+    const root = trace.branches.find((b) => b.parentBranchId === null);
+    if (!root) throw new Error("the refund trace has no root branch");
+    const listed = await request.get(
+      `${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/events?eventType=tool.request&limit=200`,
+    );
+    const requests = ((await listed.json()) as { items: { id: string; name: string }[] }).items;
+    // A fork of its own, replayed and compared, so that the seeded ones are left alone.
+    const name = `fork-outdated-${Date.now()}`;
+    const forked = await request.post(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/forks`, {
+      data: {
+        forkEventId: requests.find((e) => e.name === "refund_order")?.id ?? "",
+        name,
+        overrides: [{ kind: "context", op: "set", key: "refundLimit", value: 100 }],
+      },
+    });
+    expect(forked.status(), await forked.text()).toBe(201);
+    const branch = ((await forked.json()) as { branch: { id: string } }).branch;
+    const replay = () => request.post(`${apiUrl}/api/v1/branches/${branch.id}/replay`);
+    try {
+      expect((await replay()).status()).toBe(201);
+      const made = await request.post(`${apiUrl}/api/v1/comparisons`, {
+        data: { baseBranchId: root.id, targetBranchId: branch.id },
+      });
+      expect(made.status()).toBe(201);
+      const comparison = (await made.json()) as { id: string; stale: boolean };
+      expect(comparison.stale).toBe(false);
+
+      await page.goto(`/traces/${REFUND_TRACE_ID}`);
+      await page.getByTestId("tab-comparisons").click();
+      const row = page.locator(
+        `[data-testid="comparison-row"][data-comparison-id="${comparison.id}"]`,
+      );
+      await expect(row).toHaveAttribute("data-stale", "false");
+      await expect(row.getByTestId("comparison-stale")).toHaveCount(0);
+
+      // Replaying the fork again replaces the events the comparison was made from.
+      expect((await replay()).status()).toBe(201);
+      await page.reload();
+      await page.getByTestId("tab-comparisons").click();
+      await expect(row).toHaveAttribute("data-stale", "true");
+      await expect(row.getByTestId("comparison-stale")).toHaveText("outdated");
+
+      // Opened, it says why and offers a comparison of the events as they are now.
+      await row.getByTestId("comparison-link").click();
+      await expect(page.getByTestId("comparison-view")).toBeVisible();
+      const notice = page.getByTestId("comparison-stale-notice");
+      await expect(notice).toContainText("replayed after this comparison was made");
+      await notice.getByRole("link", { name: "Compare again" }).click();
+      await expect(page).toHaveURL(/compare\?base=br_[^&]+&target=br_/);
+      await expect(page.getByTestId("target-branch-name")).toHaveText(name);
+      await expect(page.getByTestId("comparison-stale-notice")).toHaveCount(0);
+    } finally {
+      // Takes the comparisons made here with it.
+      await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
+    }
+  });
+
   test("the branches tab says how each fork's last replay went", async ({ page }) => {
     await openRefundTrace(page);
     await page.getByTestId("tab-branches").click();
