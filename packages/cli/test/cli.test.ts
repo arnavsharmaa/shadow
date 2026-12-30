@@ -5014,4 +5014,37 @@ describe("shadow cli", () => {
     // One comparison that does not exist is a not-found exit, as for `comparisons show`.
     expect(await runWith(fakeApi({}), ["comparisons", "delete", "cmp_gone", "--yes"])).toBe(4);
   });
+
+  it("has every command in the README, and none there that the CLI does not have", async () => {
+    // What `--help` lists under Commands, for the program or for a group of commands.
+    const subcommands = async (group: string[]): Promise<string[]> => {
+      const api = fakeApi({});
+      expect(await runWith(api, [...group, "--help"])).toBe(0);
+      const lines = api.captured.out.join("\n").split("\n");
+      const start = lines.indexOf("Commands:");
+      if (start < 0) return [];
+      return lines
+        .slice(start + 1)
+        .map((line) => /^ {2}([a-z][a-z-]*)\b/.exec(line)?.[1])
+        .filter((name): name is string => name !== undefined && name !== "help");
+    };
+    const commands: string[] = [];
+    for (const top of await subcommands([])) {
+      const nested = await subcommands([top]);
+      if (nested.length === 0) commands.push(top);
+      else commands.push(...nested.map((sub) => `${top} ${sub}`));
+    }
+    expect(commands.length).toBeGreaterThan(60);
+
+    const readme = await readFile(new URL("../README.md", import.meta.url), "utf8");
+    const documented = readme
+      .split("\n")
+      .filter((line) => line.startsWith("shadow ") && !line.startsWith("shadow --"))
+      .map((line) => {
+        const [, first = "", second = ""] = line.split(" ");
+        return commands.includes(`${first} ${second}`) ? `${first} ${second}` : first;
+      });
+    expect(documented.filter((command) => !commands.includes(command))).toEqual([]);
+    expect(commands.filter((command) => !documented.includes(command))).toEqual([]);
+  });
 });

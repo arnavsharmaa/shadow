@@ -803,6 +803,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- The CLI README lists every command with its options, in sections. It listed 22 of the 72 and
+  one that does not exist (`shadow inspect`, for `shadow traces inspect`), and left out the
+  `--actor` option. A test now fails when a command is missing from it or is no longer a
+  command.
 - The rename and delete dialogs of the Branches tab no longer open with the error of an
   earlier attempt. A refused rename, for example to a name another branch has, used to show
   again in whichever of the two dialogs was opened next, on any branch.
