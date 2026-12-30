@@ -11,6 +11,8 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow comparisons delete <comparisonId...> --yes` deletes saved comparisons. It reports
+  each one it could not delete and goes on with the rest.
 - `DELETE /api/v1/comparisons/:comparisonId` deletes one stored comparison, audited as
   `comparison.deleted`. A comparison could only be removed by deleting one of its branches or
   the whole trace, so every comparison ever made of a branch stayed in its list.

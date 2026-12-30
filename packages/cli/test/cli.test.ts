@@ -4931,4 +4931,48 @@ describe("shadow cli", () => {
     expect(api.captured.out).toEqual(["deleted br_fresh"]);
     expect(await runWith(fakeApi({}), ["branches", "delete", "br_missing", "--yes"])).toBe(4);
   });
+
+  it("deletes saved comparisons, each once, and reports the ones it could not", async () => {
+    const api = fakeApi({
+      "DELETE /api/v1/comparisons/cmp_1": () => ({ status: 204, body: null }),
+      "DELETE /api/v1/comparisons/cmp_2": () => ({ status: 204, body: null }),
+      "DELETE /api/v1/comparisons/cmp_locked": () => ({
+        status: 403,
+        body: { error: { code: "forbidden", message: "this API key cannot delete comparisons" } },
+      }),
+    });
+    const paths = () => api.captured.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`);
+
+    // Nothing is asked of the API without --yes.
+    expect(await runWith(api, ["comparisons", "delete", "cmp_1", "cmp_2"])).toBe(2);
+    expect(api.captured.err.join("\n")).toContain(
+      "refusing to delete 2 comparison(s) without --yes",
+    );
+    expect(api.captured.calls).toHaveLength(0);
+
+    // An id given twice is deleted once.
+    expect(await runWith(api, ["comparisons", "delete", "cmp_1", "cmp_2", "cmp_1", "--yes"])).toBe(
+      0,
+    );
+    expect(api.captured.out).toEqual(["deleted cmp_1", "deleted cmp_2"]);
+    expect(paths()).toEqual([
+      "DELETE /api/v1/comparisons/cmp_1",
+      "DELETE /api/v1/comparisons/cmp_2",
+    ]);
+
+    // A refusal or an unknown id is reported for that comparison and the rest still go.
+    api.captured.out.length = 0;
+    api.captured.err.length = 0;
+    expect(
+      await runWith(api, ["comparisons", "delete", "cmp_locked", "cmp_gone", "cmp_2", "--yes"]),
+    ).toBe(1);
+    const problems = api.captured.err.join("\n");
+    expect(problems).toContain("cmp_locked: this API key cannot delete comparisons");
+    expect(problems).toContain("cmp_gone: ");
+    expect(problems).toContain("2 of 3 comparison(s) could not be deleted");
+    expect(api.captured.out).toEqual(["deleted cmp_2"]);
+
+    // One comparison that does not exist is a not-found exit, as for `comparisons show`.
+    expect(await runWith(fakeApi({}), ["comparisons", "delete", "cmp_gone", "--yes"])).toBe(4);
+  });
 });

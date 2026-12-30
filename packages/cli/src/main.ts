@@ -4422,7 +4422,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
 
   const comparisonsCmd = program
     .command("comparisons")
-    .description("list and show saved comparisons");
+    .description("list, show and delete saved comparisons");
 
   comparisonsCmd
     .command("list")
@@ -4522,6 +4522,44 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
       if (opts.json) return json(comparison);
       if (opts.markdown) return out(comparisonReportMarkdown(comparison));
       printComparison(comparison);
+    });
+
+  comparisonsCmd
+    .command("delete")
+    .description("delete saved comparisons; the branches they compared are kept")
+    .argument("<comparisonId...>", "comparison ids from `shadow comparisons list`")
+    .option("--yes", "confirm the deletion")
+    .action(async (comparisonIds: string[], opts: { yes?: boolean }) => {
+      // The same id twice is one comparison to delete, not a failure the second time.
+      const ids = [...new Set(comparisonIds)];
+      if (!opts.yes) {
+        throw new CliError(
+          `refusing to delete ${ids.length} comparison(s) without --yes`,
+          EXIT.usage,
+        );
+      }
+      const api = client();
+      const failures: { id: string; status?: number }[] = [];
+      for (const id of ids) {
+        try {
+          await api.delete(`/api/v1/comparisons/${encodeURIComponent(id)}`);
+          out(`deleted ${id}`);
+        } catch (error) {
+          err(`${id}: ${error instanceof Error ? error.message : String(error)}`);
+          failures.push({
+            id,
+            ...(error instanceof CliError && error.status !== undefined
+              ? { status: error.status }
+              : {}),
+          });
+        }
+      }
+      if (failures.length > 0) {
+        throw new CliError(
+          `${failures.length} of ${ids.length} comparison(s) could not be deleted`,
+          ids.length === 1 && failures[0]?.status === 404 ? EXIT.notFound : EXIT.error,
+        );
+      }
     });
 
   try {

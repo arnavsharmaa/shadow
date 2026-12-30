@@ -26,6 +26,9 @@ shadow branches delete <branchId...> --yes
 shadow replay <branchId> [--json]
 shadow replays <traceId> [--branch <branchId>] [--failed] [--json]
 shadow compare <baseBranchId> <targetBranchId> [--json]
+shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same] [--json]
+shadow comparisons show <comparisonId> [--markdown] [--json]
+shadow comparisons delete <comparisonId...> --yes
 ```
 
 Global options: `--endpoint <url>` (default `SHADOW_ENDPOINT` or `http://localhost:4000`) and `--token <token>` (default `SHADOW_TOKEN`) for APIs started with `SHADOW_API_TOKEN`.

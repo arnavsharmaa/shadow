@@ -1263,7 +1263,8 @@ events are stored only once the replay has run, so there is nothing yet to compa
 
 Deletes one stored comparison and answers `204`; the branches it compared are not touched.
 `404` for an id that is not, or no longer, a comparison. Audited as `comparison.deleted` with
-the two branches and their names as they were compared.
+the two branches and their names as they were compared. CLI: `shadow comparisons delete
+<comparisonId...> --yes`.
 
 See [Branch comparison](../concepts/branch-comparison.md) for the `ComparisonResult` structure.
 
