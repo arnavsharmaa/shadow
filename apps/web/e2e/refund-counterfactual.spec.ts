@@ -629,11 +629,67 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       const notice = page.getByTestId("comparison-stale-notice");
       await expect(notice).toContainText("replayed after this comparison was made");
       await notice.getByRole("link", { name: "Compare again" }).click();
-      await expect(page).toHaveURL(/compare\?base=br_[^&]+&target=br_/);
+      // The new comparison, under its own id.
+      await expect(page).toHaveURL((url) => {
+        const id = url.searchParams.get("comparison");
+        return id !== null && id !== comparison.id;
+      });
       await expect(page.getByTestId("target-branch-name")).toHaveText(name);
       await expect(page.getByTestId("comparison-stale-notice")).toHaveCount(0);
     } finally {
       // Takes the comparisons made here with it.
+      await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
+    }
+  });
+
+  test("a comparison opened by its two branches is saved once", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const trace = (await (
+      await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}`)
+    ).json()) as { branches: { id: string; parentBranchId: string | null }[] };
+    const root = trace.branches.find((b) => b.parentBranchId === null);
+    if (!root) throw new Error("the refund trace has no root branch");
+    const listed = await request.get(
+      `${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/events?eventType=tool.request&limit=200`,
+    );
+    const requests = ((await listed.json()) as { items: { id: string; name: string }[] }).items;
+    const name = `fork-once-${Date.now()}`;
+    const forked = await request.post(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/forks`, {
+      data: {
+        forkEventId: requests.find((e) => e.name === "refund_order")?.id ?? "",
+        name,
+        overrides: [{ kind: "context", op: "set", key: "refundLimit", value: 100 }],
+      },
+    });
+    expect(forked.status(), await forked.text()).toBe(201);
+    const branch = ((await forked.json()) as { branch: { id: string } }).branch;
+    const saved = async () => {
+      const response = await request.get(`${apiUrl}/api/v1/comparisons?branchId=${branch.id}`);
+      return ((await response.json()) as { items: { id: string }[] }).items.map((c) => c.id);
+    };
+    try {
+      expect((await request.post(`${apiUrl}/api/v1/branches/${branch.id}/replay`)).status()).toBe(
+        201,
+      );
+      expect(await saved()).toEqual([]);
+
+      // The address the Compare links of the header, the Branches tab and the explorer open.
+      await page.goto(`/traces/${REFUND_TRACE_ID}/compare?base=${root.id}&target=${branch.id}`);
+      await expect(page.getByTestId("comparison-view")).toBeVisible();
+      await expect(page.getByTestId("target-branch-name")).toHaveText(name);
+      // It was saved, and the address names what was saved.
+      await expect(page).toHaveURL(/compare\?comparison=cmp_[^&]+$/);
+      const made = await saved();
+      expect(made).toHaveLength(1);
+      expect(new URL(page.url()).searchParams.get("comparison")).toBe(made[0]);
+
+      // So a reload shows that comparison again and does not save another.
+      await page.reload();
+      await expect(page.getByTestId("comparison-view")).toBeVisible();
+      await expect(page.getByTestId("target-branch-name")).toHaveText(name);
+      expect(await saved()).toEqual(made);
+    } finally {
+      // Takes the comparison made here with it.
       await request.delete(`${apiUrl}/api/v1/branches/${branch.id}`);
     }
   });

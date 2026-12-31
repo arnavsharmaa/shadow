@@ -803,6 +803,11 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- Reloading a comparison that was opened by its two branches no longer saves another copy of
+  it. The Compare links of the trace header, the Branches tab and the explorer open the
+  comparison page by branch, and the page made and saved a new comparison on every load of
+  that address, so each reload added one to the trace's Comparisons tab. The page now moves to
+  the address of the comparison it saved.
 - The CLI README lists every command with its options, in sections. It listed 22 of the 72 and
   one that does not exist (`shadow inspect`, for `shadow traces inspect`), and left out the
   `--actor` option. A test now fails when a command is missing from it or is no longer a

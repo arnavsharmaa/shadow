@@ -12,10 +12,10 @@ import type {
   ToolCallDiff,
 } from "@shadow/schemas";
 import { comparisonReportMarkdown } from "@shadow/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { inlineJson } from "../json/JsonView";
 import { DiffTable, FieldDiffTable } from "../trace/DiffTable";
 import {
@@ -29,6 +29,8 @@ import {
 } from "../ui/primitives";
 
 export function ComparisonView({ traceId }: { traceId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const params = useSearchParams();
   const comparisonId = params.get("comparison");
   const base = params.get("base");
@@ -41,7 +43,22 @@ export function ComparisonView({ traceId }: { traceId: string }) {
       if (base && target) return api.createComparison(base, target);
       throw new Error("Provide ?comparison=<id> or ?base=<branchId>&target=<branchId>");
     },
+    // Asked for by its branches, a comparison is made of their events as they are now: an
+    // earlier visit's answer is never shown in its place.
+    ...(comparisonId ? {} : { gcTime: 0 }),
   });
+
+  // Asked for by its two branches, the comparison was made and saved just now. From here on
+  // the address names it, so that reloading the page, or coming back to it, shows this one
+  // instead of saving another copy each time.
+  const created = comparisonId ? undefined : query.data;
+  useEffect(() => {
+    if (!created) return;
+    queryClient.setQueryData(["comparison", created.id, null, null], created);
+    router.replace(
+      `/traces/${encodeURIComponent(traceId)}/compare?comparison=${encodeURIComponent(created.id)}`,
+    );
+  }, [created, queryClient, router, traceId]);
 
   if (query.isError) return <ErrorState error={query.error} retry={() => query.refetch()} />;
   if (!query.data) {
