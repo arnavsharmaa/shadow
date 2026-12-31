@@ -15,14 +15,32 @@ const OUTCOME_FILTERS: { value: OutcomeFilter; label: string }[] = [
   { value: "same", label: "Same outcome" },
 ];
 
+/** The API's `stale` filter: overtaken by a later replay of one of the branches, or not. */
+type StaleFilter = "true" | "false";
+
+const STALE_FILTERS: { value: StaleFilter; label: string }[] = [
+  { value: "true", label: "Outdated only" },
+  { value: "false", label: "Current only" },
+];
+
+/** What the listed comparisons have in common, for the line that says none has it. */
+function describeFilters(outcome?: OutcomeFilter, stale?: StaleFilter): string {
+  const parts: string[] = [];
+  if (outcome) parts.push(outcome === "same" ? "has the same outcome" : "has a changed outcome");
+  if (stale) parts.push(stale === "true" ? "is outdated" : "is current");
+  return parts.join(" and ");
+}
+
 /**
  * Saved comparisons involving this trace, newest first, optionally only those whose two
- * branches ended differently or alike, with a CSV download of what is listed. Each can be
- * deleted; its branches stay.
+ * branches ended differently or alike, and only those a later replay made outdated or left
+ * current, with a CSV download of what is listed. Each can be deleted; its branches stay.
  */
 export function ComparisonList({ traceId }: { traceId: string }) {
   const queryClient = useQueryClient();
   const [outcome, setOutcome] = useState<OutcomeFilter | undefined>(undefined);
+  const [stale, setStale] = useState<StaleFilter | undefined>(undefined);
+  const filtered = outcome !== undefined || stale !== undefined;
   const [deleting, setDeleting] = useState<Comparison | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -49,13 +67,15 @@ export function ComparisonList({ traceId }: { traceId: string }) {
   };
   const comparisons = useQuery({
     // Unfiltered, this is the query the tab's count already made.
-    queryKey: outcome ? ["comparisons", traceId, outcome] : ["comparisons", traceId],
-    queryFn: () => api.comparisons(traceId, { outcome }),
+    queryKey: filtered
+      ? ["comparisons", traceId, outcome ?? "", stale ?? ""]
+      : ["comparisons", traceId],
+    queryFn: () => api.comparisons(traceId, { outcome, stale }),
   });
   if (comparisons.isError)
     return <ErrorState error={comparisons.error} retry={() => comparisons.refetch()} />;
   const items = comparisons.data?.items;
-  if (items?.length === 0 && !outcome) {
+  if (items?.length === 0 && !filtered) {
     return (
       <EmptyState title="No comparisons yet">
         Fork an event and run the counterfactual, or tick two traces in the explorer, to create one.
@@ -64,7 +84,8 @@ export function ComparisonList({ traceId }: { traceId: string }) {
   }
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-[11px] text-fg-muted">
+      {/* In a narrow panel the second filter and the download go under the first. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-1.5 text-[11px] text-fg-muted">
         <label className="flex items-center gap-1">
           Show
           <select
@@ -83,8 +104,23 @@ export function ComparisonList({ traceId }: { traceId: string }) {
             ))}
           </select>
         </label>
+        <select
+          value={stale ?? ""}
+          onChange={(e) => setStale(STALE_FILTERS.find((f) => f.value === e.target.value)?.value)}
+          className="h-6 rounded border border-border bg-bg px-1 text-[11px] text-fg"
+          aria-label="Outdated or current"
+          title="A comparison is outdated once one of its branches was replayed after it was made"
+          data-testid="comparison-stale-filter"
+        >
+          <option value="">Outdated and current</option>
+          {STALE_FILTERS.map((f) => (
+            <option key={f.value} value={f.value}>
+              {f.label}
+            </option>
+          ))}
+        </select>
         <a
-          href={api.comparisonsCsvUrl({ traceId, outcome })}
+          href={api.comparisonsCsvUrl({ traceId, outcome, stale })}
           className="ml-auto inline-flex h-6 items-center rounded border border-border px-2 hover:bg-hover"
           download
           data-testid="comparison-csv"
@@ -100,7 +136,7 @@ export function ComparisonList({ traceId }: { traceId: string }) {
         </div>
       ) : items.length === 0 ? (
         <p className="px-3 py-4 text-[12px] text-fg-muted" data-testid="comparison-none">
-          No comparison of this trace has {outcome === "same" ? "the same" : "a changed"} outcome.
+          No comparison of this trace {describeFilters(outcome, stale)}.
         </p>
       ) : (
         <ul className="divide-y divide-border" data-testid="comparison-list">

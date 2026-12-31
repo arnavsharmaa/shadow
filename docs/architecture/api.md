@@ -1232,8 +1232,8 @@ CLI: `shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed
 [--outdated|--current]`; without
 a trace it lists comparisons across traces, with a `TRACE` column for the base's trace.
 
-The Comparisons tab of a trace has the `outcome` filter and a Download CSV link for what it
-lists. `format=csv` returns every matching comparison as one `text/csv` document instead (newest
+The Comparisons tab of a trace has the `outcome` and `stale` filters and a Download CSV link
+for what it lists. `format=csv` returns every matching comparison as one `text/csv` document instead (newest
 first, one row each: `id, createdAt, traceId, targetTraceId, baseBranchId, baseBranch,
 targetBranchId, targetBranch, outcome, baseOutcome, targetOutcome, policy, divergenceSequence,
 divergence, costDelta, tokensDelta, durationMsDelta, toolCallsDelta`, where `outcome` and

@@ -623,6 +623,35 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
       await expect(row).toHaveAttribute("data-stale", "true");
       await expect(row.getByTestId("comparison-stale")).toHaveText("outdated");
 
+      // The list narrows to the outdated comparisons, or to the others, and so does the CSV.
+      const rows = page.locator('[data-testid="comparison-row"]');
+      const filter = page.getByTestId("comparison-stale-filter");
+      const csv = page.getByTestId("comparison-csv");
+      await filter.selectOption("true");
+      await expect(csv).toHaveAttribute("href", /stale=true&format=csv$/);
+      await expect(rows.and(page.locator('[data-stale="false"]'))).toHaveCount(0);
+      await expect(row).toBeVisible();
+      const downloaded = await request.get((await csv.getAttribute("href")) ?? "");
+      const lines = (await downloaded.text()).trim().split(/\r?\n/);
+      expect(lines.slice(1).map((line) => line.split(",")[0])).toContain(comparison.id);
+      expect(lines.slice(1).every((line) => line.endsWith(",true"))).toBe(true);
+      await filter.selectOption("false");
+      await expect(csv).toHaveAttribute("href", /stale=false&format=csv$/);
+      // Once the narrowed list is there, or the line that says nothing is left.
+      await expect(
+        page.getByTestId("comparison-list").or(page.getByTestId("comparison-none")),
+      ).toBeVisible();
+      await expect(row).toHaveCount(0);
+      await expect(rows.and(page.locator('[data-stale="true"]'))).toHaveCount(0);
+      // Together with the outcome filter, and the line for when nothing is left says both.
+      await page.getByTestId("comparison-outcome").selectOption("changed");
+      await expect(csv).toHaveAttribute("href", /outcome=changed&stale=false&format=csv$/);
+      await expect(rows.and(page.locator('[data-outcome="same"]'))).toHaveCount(0);
+      await page.getByTestId("comparison-outcome").selectOption("");
+      await filter.selectOption("");
+      await expect(csv).not.toHaveAttribute("href", /stale=/);
+      await expect(row).toBeVisible();
+
       // Opened, it says why and offers a comparison of the events as they are now.
       await row.getByTestId("comparison-link").click();
       await expect(page.getByTestId("comparison-view")).toBeVisible();

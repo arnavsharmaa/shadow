@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The Comparisons tab of a trace can list only the outdated comparisons, the ones a later
+  replay of a branch has overtaken, or only the current ones, next to its outcome filter. The
+  CSV download follows both.
 - `GET /api/v1/comparisons?stale=true` lists only the comparisons that a later replay has
   overtaken and `stale=false` only the current ones, as JSON pages or CSV. `shadow comparisons
   list --outdated` and `--current` ask for them, which with `--json` gives the ids to hand to
