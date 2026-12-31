@@ -4901,8 +4901,15 @@ describe("shadow cli", () => {
       "PATCH /api/v1/branches/br_fork": (body) => ({
         body: { ...limit, name: (body as { name: string }).name },
       }),
-      "DELETE /api/v1/branches/br_fork": () => ({ body: { deleted: ["br_fork", "br_child"] } }),
-      "DELETE /api/v1/branches/br_fresh": () => ({ body: { deleted: ["br_fresh"] } }),
+      "DELETE /api/v1/branches/br_fork": () => ({
+        body: { deleted: ["br_fork", "br_child"], comparisons: 3 },
+      }),
+      "DELETE /api/v1/branches/br_fresh": () => ({
+        body: { deleted: ["br_fresh"], comparisons: 0 },
+      }),
+      "DELETE /api/v1/branches/br_solo": () => ({ body: { deleted: ["br_solo"], comparisons: 1 } }),
+      // An API from before comparisons went with their branches.
+      "DELETE /api/v1/branches/br_old": () => ({ body: { deleted: ["br_old"] } }),
       "DELETE /api/v1/branches/br_main": () => ({
         status: 422,
         body: { error: { code: "root_branch", message: "the root branch cannot be deleted" } },
@@ -4943,23 +4950,41 @@ describe("shadow cli", () => {
     expect(await runWith(api, ["branches", "rename", "br_fork", "   "])).toBe(2);
     expect(api.captured.calls).toHaveLength(calls);
 
-    // Deleting asks for --yes, says what went with each branch, and does not ask again for a
-    // branch that went with its parent.
+    // Deleting asks for --yes, says what went with each branch, forks and comparisons, and
+    // does not ask again for a branch that went with its parent.
     expect(await runWith(api, ["branches", "delete", "br_fork"])).toBe(2);
-    expect(api.captured.err.join("\n")).toContain("without --yes");
+    expect(api.captured.err.join("\n")).toContain(
+      "the comparisons made with any of them without --yes",
+    );
     expect(api.captured.calls).toHaveLength(calls);
     api.captured.out.length = 0;
     expect(
-      await runWith(api, ["branches", "delete", "br_fork", "br_child", "br_fresh", "--yes"]),
+      await runWith(api, [
+        "branches",
+        "delete",
+        "br_fork",
+        "br_child",
+        "br_fresh",
+        "br_solo",
+        "br_old",
+        "--yes",
+      ]),
     ).toBe(0);
     expect(api.captured.out).toEqual([
-      "deleted br_fork and 1 branch(es) forked from it (br_child)",
+      "deleted br_fork and 1 branch(es) forked from it (br_child); 3 comparison(s) went with them",
       "br_child was deleted with br_fork",
       "deleted br_fresh",
+      "deleted br_solo; 1 comparison(s) went with it",
+      "deleted br_old",
     ]);
     expect(
       api.captured.calls.slice(calls).map((c) => `${c.method} ${new URL(c.url).pathname}`),
-    ).toEqual(["DELETE /api/v1/branches/br_fork", "DELETE /api/v1/branches/br_fresh"]);
+    ).toEqual([
+      "DELETE /api/v1/branches/br_fork",
+      "DELETE /api/v1/branches/br_fresh",
+      "DELETE /api/v1/branches/br_solo",
+      "DELETE /api/v1/branches/br_old",
+    ]);
 
     // What the API refuses is reported for that branch and the rest still goes ahead.
     api.captured.out.length = 0;

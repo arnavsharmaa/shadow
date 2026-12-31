@@ -4291,13 +4291,15 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
 
   branchesCmd
     .command("delete")
-    .description("delete forked branches, each with the branches forked from it")
+    .description(
+      "delete forked branches, each with the branches forked from it and their comparisons",
+    )
     .argument("<branchId...>", "branch ids")
     .option("--yes", "confirm the deletion")
     .action(async (branchIds: string[], opts: { yes?: boolean }) => {
       if (!opts.yes) {
         throw new CliError(
-          `refusing to delete ${branchIds.length} branch(es) and the branches forked from them without --yes`,
+          `refusing to delete ${branchIds.length} branch(es), the branches forked from them and the comparisons made with any of them without --yes`,
           EXIT.usage,
         );
       }
@@ -4312,13 +4314,15 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           continue;
         }
         try {
-          const { deleted } = await api.delete<{ deleted: string[] }>(
-            `/api/v1/branches/${encodeURIComponent(branchId)}`,
-          );
+          // An API from before comparisons went with their branches does not count them.
+          const { deleted, comparisons = 0 } = await api.delete<{
+            deleted: string[];
+            comparisons?: number;
+          }>(`/api/v1/branches/${encodeURIComponent(branchId)}`);
           const others = deleted.filter((id) => id !== branchId);
           for (const id of deleted) gone.set(id, branchId);
           out(
-            `deleted ${branchId}${others.length > 0 ? ` and ${others.length} branch(es) forked from it (${others.join(", ")})` : ""}`,
+            `deleted ${branchId}${others.length > 0 ? ` and ${others.length} branch(es) forked from it (${others.join(", ")})` : ""}${comparisons > 0 ? `; ${comparisons} comparison(s) went with ${others.length > 0 ? "them" : "it"}` : ""}`,
           );
         } catch (error) {
           err(`${branchId}: ${error instanceof Error ? error.message : String(error)}`);

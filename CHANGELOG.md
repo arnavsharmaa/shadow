@@ -11,6 +11,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow branches delete` says how many comparisons went with each branch it deleted, and
+  its refusal without `--yes` says that comparisons go too. Deleting a branch has taken the
+  comparisons made with it since the API began to count them in its answer; the command only
+  named the branches.
 - The Comparisons tab of a trace can list only the outdated comparisons, the ones a later
   replay of a branch has overtaken, or only the current ones, next to its outcome filter. The
   CSV download follows both.
