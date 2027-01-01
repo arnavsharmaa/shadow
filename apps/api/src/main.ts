@@ -104,6 +104,7 @@ async function main(): Promise<void> {
     fileExporter,
     s3Exporter,
     pricing,
+    replayTimeoutMs: config.SHADOW_REPLAY_TIMEOUT_SECONDS * 1000,
   });
 
   const interrupted = await failInterruptedJobs(services);

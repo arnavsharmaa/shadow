@@ -810,6 +810,11 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A replay whose agent program never finishes no longer holds its request and its branch for
+  good. The branch read `replaying` until the API was restarted, and could be neither replayed
+  again nor compared. A replay now gets `SHADOW_REPLAY_TIMEOUT_SECONDS` of wall time (default
+  300, `0` for no limit); after that it is abandoned, it and the branch are marked `failed`,
+  and the request answers `504 replay_timeout`.
 - Reloading a comparison that was opened by its two branches no longer saves another copy of
   it. The Compare links of the trace header, the Branches tab and the explorer open the
   comparison page by branch, and the page made and saved a new comparison on every load of

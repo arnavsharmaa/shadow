@@ -75,6 +75,11 @@ const configSchema = z.object({
   SHADOW_CORS_ORIGINS: z.string().default("http://localhost:3000,http://127.0.0.1:3000"),
   /** Comma-separated ES modules exporting AgentDefinitions to make replayable. */
   SHADOW_REPLAY_MODULES: z.string().default(""),
+  /**
+   * Seconds an agent program may take to run one replay before the replay is abandoned as
+   * failed. Wall time, unlike a replay's `maxDurationMs` budget; 0 waits for as long as it takes.
+   */
+  SHADOW_REPLAY_TIMEOUT_SECONDS: z.coerce.number().int().min(0).max(86_400).default(300),
   /** When set, every /api/* request must carry `Authorization: Bearer <token>`. */
   SHADOW_API_TOKEN: z
     .string()

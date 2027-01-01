@@ -43,6 +43,11 @@ export interface ServiceContext {
   jobs: JobRunner;
   /** Price table used to estimate costs for events that arrive without one. */
   pricing: CatalogPricingProvider;
+  /**
+   * How long an agent program may take to run one replay, in milliseconds of wall time, before
+   * the replay is abandoned as failed (`SHADOW_REPLAY_TIMEOUT_SECONDS`); 0 for no limit.
+   */
+  replayTimeoutMs: number;
 }
 
 /** A forwarder that does nothing; used when no collector is configured and in tests. */
@@ -84,6 +89,7 @@ export function createServiceContext(
         | "s3Exporter"
         | "jobs"
         | "pricing"
+        | "replayTimeoutMs"
       >
     >,
 ): ServiceContext {
@@ -98,6 +104,7 @@ export function createServiceContext(
     fileExporter: input.fileExporter ?? noopFileExporter,
     s3Exporter: input.s3Exporter ?? noopS3Exporter,
     pricing: input.pricing ?? builtinPricingProvider,
+    replayTimeoutMs: input.replayTimeoutMs ?? 0,
     jobs:
       input.jobs ??
       createJobRunner((jobId, error) => input.logger.error({ jobId, err: error }, "job crashed")),

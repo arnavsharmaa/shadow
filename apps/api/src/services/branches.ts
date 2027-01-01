@@ -383,7 +383,12 @@ export async function runReplay(
     log.info("replay started");
     // What a tool or model returned during the replay is kept even when the database could not
     // hold it as it came, exactly as for recorded events.
-    const outcome = storableJson(await executeReplay(plan, definition, budget ? { budget } : {}));
+    const outcome = storableJson(
+      await withinTimeLimit(
+        executeReplay(plan, definition, budget ? { budget } : {}),
+        ctx.replayTimeoutMs,
+      ),
+    );
     const completedAt = iso(new Date(ctx.clock.now()));
     await ctx.handle.db.transaction(async (tx) => {
       for (const part of chunk(outcome.events))
@@ -455,6 +460,37 @@ export async function failInterruptedReplays(ctx: ServiceContext): Promise<numbe
       .where(eq(branches.status, "replaying"));
     return interrupted.length;
   });
+}
+
+/**
+ * The replay's result, unless the agent program takes longer than the limit allows. A replay
+ * runs the agent's own program, and one that waits for something that never comes would hold
+ * its request, and keep its branch reading as being replayed, for as long as the process
+ * lives. The program cannot be stopped from here; what it still does is no longer waited for,
+ * and nothing of it is stored.
+ */
+async function withinTimeLimit<T>(execution: Promise<T>, limitMs: number): Promise<T> {
+  if (limitMs <= 0) return execution;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new ApiError(
+          504,
+          "replay_timeout",
+          `the agent program did not finish within ${limitMs / 1000} s (SHADOW_REPLAY_TIMEOUT_SECONDS); the replay was abandoned`,
+          { timeoutMs: limitMs },
+        ),
+      );
+    }, limitMs);
+  });
+  try {
+    return await Promise.race([execution, expired]);
+  } finally {
+    clearTimeout(timer);
+    // It may still fail long after anybody listens.
+    execution.catch(() => undefined);
+  }
 }
 
 /** Whether the branch is still there; when that cannot be told, it is taken to be. */

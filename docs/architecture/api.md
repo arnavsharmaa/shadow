@@ -764,6 +764,12 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
   (`shadow matrix` and `shadow batch` take the same flags); a variant over budget carries a
   `failed` replay, a batch trace over budget (or whose replay failed for any reason) is a
   `failed` result with the reason, and the rest continue.
+- `504 replay_timeout` when the agent program has not finished after
+  `SHADOW_REPLAY_TIMEOUT_SECONDS` (default 300; `0` waits for as long as it takes). The replay
+  is abandoned: it and the branch are marked `failed`, `replay.error` says so, and the branch can
+  be replayed again. This is wall time, and guards against a program that waits for something
+  that never comes; `budget.maxDurationMs` bounds the replayed, virtual time instead. The
+  program itself cannot be stopped, but whatever it still does is not stored.
 - `422 not_forked` for root branches; `422 unsupported_mode` for `historical` (read the events
   instead); `501 live_replay_disabled` for `live`; `422 agent_not_replayable` when no program is
   registered for the agent.

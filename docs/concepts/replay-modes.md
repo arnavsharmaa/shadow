@@ -152,6 +152,13 @@ so the same function can be run live through the SDK (`trace.run(program, input)
 `withAdapters` from the testkit if the calls lack `execute` callbacks) and recorded from scratch
 with `recordExecution` for tests and seeds.
 
+A replay runs the program inside the request that asked for it. A program that waits for
+something that never comes, an adapter without a timeout for example, would hold that request
+and keep its branch `replaying` until the API restarts, so the API gives each replay
+`SHADOW_REPLAY_TIMEOUT_SECONDS` of wall time (default 300, `0` for no limit). After that the
+replay is abandoned and marked failed with `504 replay_timeout`, and the branch can be replayed
+again. The program is not interrupted; its adapters should still have timeouts of their own.
+
 The five bundled definitions (`refund-agent`, `inventory-agent`, `support-faq-agent`,
 `enrichment-agent`, `access-request-agent`) plus `synthetic-load-agent` are examples of the
 pattern.
