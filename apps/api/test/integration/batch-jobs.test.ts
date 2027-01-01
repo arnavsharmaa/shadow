@@ -115,8 +115,13 @@ describe("background batch counterfactuals", () => {
       },
     });
     const job = jobs[0]?.type === "job.finished" ? jobs[0].job : null;
-    expect(job?.startedAt).toMatch(/^2026-/);
-    expect(job?.finishedAt).toMatch(/^2026-/);
+    // When the job ran, by the clock of the day: timestamps, in order.
+    const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+    expect(job?.startedAt).toMatch(timestamp);
+    expect(job?.finishedAt).toMatch(timestamp);
+    expect(Date.parse(job?.finishedAt ?? "")).toBeGreaterThanOrEqual(
+      Date.parse(job?.startedAt ?? ""),
+    );
   });
 
   it("cancels a queued job before it starts", async () => {
