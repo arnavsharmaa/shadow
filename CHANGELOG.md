@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- `shadow comparisons delete --outdated [--trace <traceId>] --yes` deletes every comparison
+  that a later replay of one of its branches has overtaken, for one trace or across traces.
+  Without `--yes` it says how many there are and deletes nothing.
 - `shadow branches delete` says how many comparisons went with each branch it deleted, and
   its refusal without `--yes` says that comparisons go too. Deleting a branch has taken the
   comparisons made with it since the API began to count them in its answer; the command only

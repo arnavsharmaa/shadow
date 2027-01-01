@@ -5040,6 +5040,90 @@ describe("shadow cli", () => {
     expect(await runWith(fakeApi({}), ["comparisons", "delete", "cmp_gone", "--yes"])).toBe(4);
   });
 
+  it("deletes every outdated comparison, page by page, and only with --yes", async () => {
+    const page = (ids: string[], nextCursor: string | null) => ({
+      body: { items: ids.map((id) => ({ id })), nextCursor },
+    });
+    // What the API answers to the next requests for a page of comparisons.
+    const pages: ReturnType<typeof page>[] = [];
+    const api = fakeApi({
+      "GET /api/v1/comparisons": () => pages.shift() ?? page([], null),
+      "DELETE /api/v1/comparisons/cmp_a": () => ({ status: 204, body: null }),
+      "DELETE /api/v1/comparisons/cmp_b": () => ({ status: 204, body: null }),
+      "DELETE /api/v1/comparisons/cmp_c": () => ({ status: 204, body: null }),
+    });
+    const asked = () =>
+      api.captured.calls.map((c) => {
+        const url = new URL(c.url);
+        return c.method === "GET"
+          ? `GET trace=${url.searchParams.get("traceId")} stale=${url.searchParams.get("stale")} cursor=${url.searchParams.get("cursor")}`
+          : `${c.method} ${url.pathname}`;
+      });
+
+    // Without --yes it says how many would go, following the pages, and deletes nothing.
+    pages.push(page(["cmp_a", "cmp_b"], "next"), page(["cmp_c"], null));
+    expect(await runWith(api, ["comparisons", "delete", "--outdated", "--trace", "trc_1"])).toBe(2);
+    expect(api.captured.err.join("\n")).toContain(
+      "refusing to delete 3 outdated comparison(s) of trc_1 without --yes",
+    );
+    expect(asked()).toEqual([
+      "GET trace=trc_1 stale=true cursor=null",
+      "GET trace=trc_1 stale=true cursor=next",
+    ]);
+
+    // With it they go, across traces when no trace is named.
+    api.captured.calls.length = 0;
+    pages.push(page(["cmp_a", "cmp_b"], "next"), page(["cmp_c"], null));
+    expect(await runWith(api, ["comparisons", "delete", "--outdated", "--yes"])).toBe(0);
+    expect(api.captured.out).toEqual([
+      "deleted cmp_a",
+      "deleted cmp_b",
+      "deleted cmp_c",
+      "deleted 3 outdated comparison(s)",
+    ]);
+    expect(asked()).toEqual([
+      "GET trace=null stale=true cursor=null",
+      "GET trace=null stale=true cursor=next",
+      "DELETE /api/v1/comparisons/cmp_a",
+      "DELETE /api/v1/comparisons/cmp_b",
+      "DELETE /api/v1/comparisons/cmp_c",
+    ]);
+
+    // One that went in the meantime is reported, and the rest still go.
+    api.captured.out.length = 0;
+    api.captured.err.length = 0;
+    pages.push(page(["cmp_a", "cmp_gone"], null));
+    expect(
+      await runWith(api, ["comparisons", "delete", "--outdated", "--trace", "trc_1", "--yes"]),
+    ).toBe(1);
+    expect(api.captured.out).toEqual(["deleted cmp_a"]);
+    expect(api.captured.err.join("\n")).toContain(
+      "1 of 2 outdated comparison(s) of trc_1 could not be deleted",
+    );
+
+    // Nothing outdated is not an error, with or without --yes.
+    api.captured.out.length = 0;
+    expect(await runWith(api, ["comparisons", "delete", "--outdated", "--trace", "trc_1"])).toBe(0);
+    expect(await runWith(api, ["comparisons", "delete", "--outdated", "--yes"])).toBe(0);
+    expect(api.captured.out).toEqual([
+      "no outdated comparisons of trc_1",
+      "no outdated comparisons",
+    ]);
+
+    // Ids or --outdated, one of the two, and --trace only narrows --outdated.
+    api.captured.calls.length = 0;
+    api.captured.err.length = 0;
+    expect(await runWith(api, ["comparisons", "delete", "cmp_a", "--outdated", "--yes"])).toBe(2);
+    expect(
+      await runWith(api, ["comparisons", "delete", "cmp_a", "--trace", "trc_1", "--yes"]),
+    ).toBe(2);
+    expect(await runWith(api, ["comparisons", "delete", "--yes"])).toBe(2);
+    expect(api.captured.err.join("\n")).toContain("give comparison ids or --outdated, not both");
+    expect(api.captured.err.join("\n")).toContain("--trace goes with --outdated");
+    expect(api.captured.err.join("\n")).toContain("give the ids of the comparisons to delete");
+    expect(api.captured.calls).toHaveLength(0);
+  });
+
   it("has every command in the README, and none there that the CLI does not have", async () => {
     // What `--help` lists under Commands, for the program or for a group of commands.
     const subcommands = async (group: string[]): Promise<string[]> => {

@@ -74,7 +74,7 @@ shadow replays <traceId> [--branch <branchId>] [--failed] [--json]
 shadow compare <baseBranchId> <targetBranchId> [--json]
 shadow comparisons list [traceId] [--branch <branchId>] [--outcome changed|same] [--outdated|--current] [--limit <n>] [--json] [--csv] [--out <file>]
 shadow comparisons show <comparisonId> [--json] [--markdown]
-shadow comparisons delete <comparisonId...> --yes
+shadow comparisons delete [comparisonId...] [--outdated] [--trace <traceId>] --yes
 ```
 
 ## Collections, saved views and share links

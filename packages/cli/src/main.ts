@@ -4554,41 +4554,68 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
 
   comparisonsCmd
     .command("delete")
-    .description("delete saved comparisons; the branches they compared are kept")
-    .argument("<comparisonId...>", "comparison ids from `shadow comparisons list`")
+    .description(
+      "delete saved comparisons, by id or every outdated one; the branches they compared are kept",
+    )
+    .argument("[comparisonId...]", "comparison ids from `shadow comparisons list`")
+    .option(
+      "--outdated",
+      "instead of ids: every comparison made before one of its branches was replayed again",
+    )
+    .option("--trace <traceId>", "with --outdated: only the comparisons involving this trace")
     .option("--yes", "confirm the deletion")
-    .action(async (comparisonIds: string[], opts: { yes?: boolean }) => {
-      // The same id twice is one comparison to delete, not a failure the second time.
-      const ids = [...new Set(comparisonIds)];
-      if (!opts.yes) {
-        throw new CliError(
-          `refusing to delete ${ids.length} comparison(s) without --yes`,
-          EXIT.usage,
-        );
-      }
-      const api = client();
-      const failures: { id: string; status?: number }[] = [];
-      for (const id of ids) {
-        try {
-          await api.delete(`/api/v1/comparisons/${encodeURIComponent(id)}`);
-          out(`deleted ${id}`);
-        } catch (error) {
-          err(`${id}: ${error instanceof Error ? error.message : String(error)}`);
-          failures.push({
-            id,
-            ...(error instanceof CliError && error.status !== undefined
-              ? { status: error.status }
-              : {}),
-          });
+    .action(
+      async (
+        comparisonIds: string[],
+        opts: { outdated?: boolean; trace?: string; yes?: boolean },
+      ) => {
+        if (opts.outdated && comparisonIds.length > 0) {
+          throw new CliError("give comparison ids or --outdated, not both", EXIT.usage);
         }
-      }
-      if (failures.length > 0) {
-        throw new CliError(
-          `${failures.length} of ${ids.length} comparison(s) could not be deleted`,
-          ids.length === 1 && failures[0]?.status === 404 ? EXIT.notFound : EXIT.error,
-        );
-      }
-    });
+        if (!opts.outdated && opts.trace !== undefined) {
+          throw new CliError("--trace goes with --outdated", EXIT.usage);
+        }
+        if (!opts.outdated && comparisonIds.length === 0) {
+          throw new CliError(
+            "give the ids of the comparisons to delete, or --outdated for every comparison that a later replay overtook",
+            EXIT.usage,
+          );
+        }
+        const api = client();
+        const where = opts.trace === undefined ? "" : ` of ${opts.trace}`;
+        const what = opts.outdated ? `outdated comparison(s)${where}` : "comparison(s)";
+        // The same id twice is one comparison to delete, not a failure the second time.
+        const ids = opts.outdated
+          ? await outdatedComparisonIds(api, opts.trace)
+          : [...new Set(comparisonIds)];
+        if (opts.outdated && ids.length === 0) return out(`no outdated comparisons${where}`);
+        if (!opts.yes) {
+          throw new CliError(`refusing to delete ${ids.length} ${what} without --yes`, EXIT.usage);
+        }
+        const failures: { id: string; status?: number }[] = [];
+        for (const id of ids) {
+          try {
+            await api.delete(`/api/v1/comparisons/${encodeURIComponent(id)}`);
+            out(`deleted ${id}`);
+          } catch (error) {
+            err(`${id}: ${error instanceof Error ? error.message : String(error)}`);
+            failures.push({
+              id,
+              ...(error instanceof CliError && error.status !== undefined
+                ? { status: error.status }
+                : {}),
+            });
+          }
+        }
+        if (failures.length > 0) {
+          throw new CliError(
+            `${failures.length} of ${ids.length} ${what} could not be deleted`,
+            ids.length === 1 && failures[0]?.status === 404 ? EXIT.notFound : EXIT.error,
+          );
+        }
+        if (opts.outdated) out(`deleted ${ids.length} ${what}`);
+      },
+    );
 
   try {
     await program.parseAsync(argv, { from: "user" });
@@ -4610,6 +4637,26 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
     err(`error: ${error instanceof Error ? error.message : String(error)}`);
     return EXIT.error;
   }
+}
+
+/** The ids of every comparison that a later replay overtook, newest first, page by page. */
+async function outdatedComparisonIds(
+  api: ApiClient,
+  traceId: string | undefined,
+): Promise<string[]> {
+  const ids: string[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await api.get<Page<Comparison>>("/api/v1/comparisons", {
+      traceId,
+      stale: "true",
+      limit: 100,
+      cursor,
+    });
+    ids.push(...page.items.map((comparison) => comparison.id));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return ids;
 }
 
 async function allEvents(

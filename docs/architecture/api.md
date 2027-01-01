@@ -1286,8 +1286,10 @@ events are stored only once the replay has run, so there is nothing yet to compa
 Deletes one stored comparison and answers `204`; the branches it compared are not touched.
 `404` for an id that is not, or no longer, a comparison. Audited as `comparison.deleted` with
 the two branches and their names as they were compared. CLI: `shadow comparisons delete
-<comparisonId...> --yes`; in the web app each row of a trace's Comparisons tab has a Delete
-button.
+<comparisonId...> --yes`, or `shadow comparisons delete --outdated [--trace <traceId>] --yes`
+for every comparison that a later replay overtook (it lists them with `stale=true` and deletes
+each; without `--yes` it only says how many there are). In the web app each row of a trace's
+Comparisons tab has a Delete button.
 
 See [Branch comparison](../concepts/branch-comparison.md) for the `ComparisonResult` structure.
 
