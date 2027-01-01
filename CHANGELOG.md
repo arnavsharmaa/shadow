@@ -813,6 +813,13 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- A scenario matrix or batch counterfactual no longer fails as a whole when one of its replays
+  cannot be run (the agent's adapters cannot be created, its events cannot be stored) or is
+  abandoned after the time limit. The request answered with that error, `500` in the first
+  case, although the earlier variants or traces had been forked, replayed and compared, and
+  the later ones were never tried; a background batch job failed the same way. The replay is
+  now that variant's `failed` replay, or that trace's `failed` result with the reason, and the
+  rest still run.
 - A replay whose agent program never finishes no longer holds its request and its branch for
   good. The branch read `replaying` until the API was restarted, and could be neither replayed
   again nor compared. A replay now gets `SHADOW_REPLAY_TIMEOUT_SECONDS` of wall time (default

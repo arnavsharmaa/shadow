@@ -603,7 +603,9 @@ compare it with the parent branch.
 next `fork-N`. Returns `201 { traceId, forkEventId, parentBranchId, variants }` where every
 variant carries its `branch`, `replay`, `comparisonId`, the `outcome` pair with `changed`,
 `policyChanged`, a compact `firstDivergence` (or `null` when the run is identical) and metric
-`deltas`. Forks, replays and comparisons are stored like manually created ones. `422
+`deltas`. Forks, replays and comparisons are stored like manually created ones. A variant whose
+replay failed carries that `failed` replay, also when the replay could not be run at all or was
+abandoned after `SHADOW_REPLAY_TIMEOUT_SECONDS`; the variants after it still run. `422
 agent_not_replayable` is returned before any fork is created, and so is `409 conflict` when a
 variant's name is taken by a branch of the trace (`details.names` lists every such name). CLI: `shadow matrix <traceId>
 --at <eventId> --vary refundLimit=50,100,500`; `--vary-tool tool=json` and `--vary-policy
@@ -763,7 +765,9 @@ Runs a deterministic counterfactual replay of a forked branch synchronously and 
   `POST /batch/counterfactuals` take the same `budget` and apply it to every replay they run
   (`shadow matrix` and `shadow batch` take the same flags); a variant over budget carries a
   `failed` replay, a batch trace over budget (or whose replay failed for any reason) is a
-  `failed` result with the reason, and the rest continue.
+  `failed` result with the reason, and the rest continue. That holds for a replay that could
+  not be run or timed out as well: asked for on its own it answers with the error, inside a
+  matrix or a batch it is that variant's or that trace's failure.
 - `504 replay_timeout` when the agent program has not finished after
   `SHADOW_REPLAY_TIMEOUT_SECONDS` (default 300; `0` waits for as long as it takes). The replay
   is abandoned: it and the branch are marked `failed`, `replay.error` says so, and the branch can

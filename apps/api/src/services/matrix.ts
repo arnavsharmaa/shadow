@@ -1,7 +1,7 @@
 import { defaultBranchName } from "@shadow/core";
 import type { Branch, FirstDivergence, ForkMatrixBody, Outcome, Replay } from "@shadow/schemas";
 import { ApiError } from "../errors.js";
-import { createForkForTrace, runReplay } from "./branches.js";
+import { createForkForTrace, getBranch, listReplays, runReplay } from "./branches.js";
 import { createComparison } from "./comparisons.js";
 import type { ServiceContext } from "./context.js";
 import { listBranches } from "./events.js";
@@ -41,7 +41,18 @@ export async function forkReplaySummarise(
     name: input.name,
     overrides: input.overrides,
   });
-  const replayed = await runReplay(ctx, branch.id, "deterministic", input.budget);
+  const replayed = await runReplay(ctx, branch.id, "deterministic", input.budget).catch(
+    async (error: unknown) => {
+      // A replay that could not be run, or was given up on, was stored as failed with the
+      // reason. Its fork is there and the variants before it are done, so it is this variant's
+      // failed replay, like one that ran and failed, and not an error for the whole request.
+      const abandoned = (await listReplays(ctx, traceId)).findLast(
+        (replay) => replay.branchId === branch.id,
+      );
+      if (abandoned?.status !== "failed") throw error;
+      return { replay: abandoned, branch: await getBranch(ctx, branch.id) };
+    },
+  );
   const comparison = await createComparison(ctx, {
     baseBranchId: fork.parentBranchId,
     targetBranchId: branch.id,
