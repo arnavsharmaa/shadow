@@ -813,6 +813,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- `shadow matrix` prints why a variant's replay failed and no longer counts that variant among
+  the ones that changed the outcome. Its row claimed `yes` under CHANGED, with a divergence
+  and a cost difference, for a fork that had stopped part of the way, and the reason was only
+  in the `--json` output.
 - The scenario matrix dialog says why a variant's replay failed. Such a variant was listed
   with a `failed` badge next to `changed`, as if the override had changed the outcome, and
   the reason (over budget, a history mismatch, a replay that could not be run or timed out)

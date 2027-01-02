@@ -4625,6 +4625,61 @@ describe("shadow cli", () => {
     ).toBe(2);
   });
 
+  it("says why a matrix variant's replay failed and does not count it as changed", async () => {
+    const api = fakeApi({
+      "POST /api/v1/traces/trc_1/forks/matrix": (body) => ({
+        status: 201,
+        body: {
+          variants: (body as { variants: { name: string }[] }).variants.map((v, i) => ({
+            name: v.name,
+            branch: { ...branch, id: `br_m${i}`, name: v.name },
+            // The second replay stopped over budget: its fork has no outcome, which the
+            // comparison with the parent reports as a changed one.
+            replay:
+              i === 1
+                ? {
+                    status: "failed",
+                    error: "replay budget exceeded: maxEvents 2 events, reached 3",
+                  }
+                : { status: "completed" },
+            comparisonId: `cmp_m${i}`,
+            outcome: {
+              target: i === 1 ? null : { label: i === 0 ? "Approval requested" : "Refund issued" },
+              changed: i !== 2,
+            },
+            firstDivergence: i === 2 ? null : { sequence: 37, summary: "policy denied the refund" },
+            deltas: { totalEstimatedCost: i === 2 ? 0 : -0.002, durationMs: 0 },
+          })),
+        },
+      }),
+    });
+    expect(
+      await runWith(api, [
+        "matrix",
+        "trc_1",
+        "--at",
+        "evt_7",
+        "--vary",
+        "refundLimit=100,200,500",
+        "--max-events",
+        "2",
+      ]),
+    ).toBe(0);
+    const lines = api.captured.out.join("\n").split("\n");
+    expect(lines[2]).toMatch(
+      /^refundLimit=100\s+br_m0\s+completed\s+Approval requested\s+yes\s+#37 policy denied the refund\s+\S+\s+cmp_m0$/,
+    );
+    // No outcome, no divergence and no cost difference are claimed for the failed replay.
+    expect(lines[3]).toMatch(/^refundLimit=200\s+br_m1\s+failed\s+-\s+-\s+-\s+-\s+cmp_m1$/);
+    expect(lines[4]).toMatch(
+      /^refundLimit=500\s+br_m2\s+completed\s+Refund issued\s+no\s+identical\s+\S+\s+cmp_m2$/,
+    );
+    expect(lines.slice(5)).toEqual([
+      "refundLimit=200: replay failed: replay budget exceeded: maxEvents 2 events, reached 3",
+      "3 variant(s), 1 changed the outcome, 1 replay(s) failed",
+    ]);
+  });
+
   it("creates forks with typed overrides, replays and compares", async () => {
     const fork = {
       id: "frk_1",

@@ -3990,22 +3990,37 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
               "COST Δ",
               "COMPARISON",
             ],
-            result.variants.map((v) => [
-              v.name,
-              v.branch.id,
-              v.replay.status,
-              v.outcome.target?.label ?? "-",
-              v.outcome.changed ? "yes" : "no",
-              v.firstDivergence
-                ? truncate(`#${v.firstDivergence.sequence} ${v.firstDivergence.summary}`, 50)
-                : "identical",
-              money(v.deltas.totalEstimatedCost),
-              v.comparisonId,
-            ]),
+            result.variants.map((v) => {
+              // A replay that failed stopped part of the way and left the fork without an
+              // outcome. That is not a changed outcome, and what it is compared on is partial.
+              const failed = v.replay.status === "failed";
+              return [
+                v.name,
+                v.branch.id,
+                v.replay.status,
+                failed ? "-" : (v.outcome.target?.label ?? "-"),
+                failed ? "-" : v.outcome.changed ? "yes" : "no",
+                failed
+                  ? "-"
+                  : v.firstDivergence
+                    ? truncate(`#${v.firstDivergence.sequence} ${v.firstDivergence.summary}`, 50)
+                    : "identical",
+                failed ? "-" : money(v.deltas.totalEstimatedCost),
+                v.comparisonId,
+              ];
+            }),
           ),
         );
-        const changed = result.variants.filter((v) => v.outcome.changed).length;
-        out(`${result.variants.length} variant(s), ${changed} changed the outcome`);
+        const failed = result.variants.filter((v) => v.replay.status === "failed");
+        for (const v of failed) {
+          out(`${v.name}: replay failed: ${v.replay.error ?? "unknown error"}`);
+        }
+        const changed = result.variants.filter(
+          (v) => v.replay.status !== "failed" && v.outcome.changed,
+        ).length;
+        out(
+          `${result.variants.length} variant(s), ${changed} changed the outcome${failed.length > 0 ? `, ${failed.length} replay(s) failed` : ""}`,
+        );
       },
     );
 
