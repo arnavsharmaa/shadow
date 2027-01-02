@@ -198,6 +198,86 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(after).toHaveCount(initial);
   });
 
+  test("deleting a branch says what is deleted with it", async ({ page, request }) => {
+    const apiUrl = `http://127.0.0.1:${process.env.SHADOW_E2E_API_PORT ?? 4100}`;
+    const trace = (await (
+      await request.get(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}`)
+    ).json()) as { branches: { id: string; parentBranchId: string | null }[] };
+    const root = trace.branches.find((b) => b.parentBranchId === null);
+    if (!root) throw new Error("the refund trace has no root branch");
+    const listed = await request.get(
+      `${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/events?eventType=tool.request&limit=200`,
+    );
+    const requests = ((await listed.json()) as { items: { id: string; name: string }[] }).items;
+    const fork = async (name: string, forkEventId: string, parentBranchId?: string) => {
+      const forked = await request.post(`${apiUrl}/api/v1/traces/${REFUND_TRACE_ID}/forks`, {
+        data: {
+          forkEventId,
+          name,
+          ...(parentBranchId ? { parentBranchId } : {}),
+          overrides: [{ kind: "context", op: "set", key: "refundLimit", value: 100 }],
+        },
+      });
+      expect(forked.status(), await forked.text()).toBe(201);
+      return ((await forked.json()) as { branch: { id: string } }).branch.id;
+    };
+    const compare = async (baseBranchId: string, targetBranchId: string) => {
+      const made = await request.post(`${apiUrl}/api/v1/comparisons`, {
+        data: { baseBranchId, targetBranchId },
+      });
+      expect(made.status(), await made.text()).toBe(201);
+    };
+    const stamp = Date.now();
+    // A fork with a fork of its own, from a step they both inherit, and three comparisons
+    // between them and the original.
+    const parent = await fork(
+      `fork-extent-${stamp}`,
+      requests.find((e) => e.name === "refund_order")?.id ?? "",
+    );
+    try {
+      const child = await fork(
+        `fork-extent-child-${stamp}`,
+        requests.find((e) => e.name === "read_customer")?.id ?? "",
+        parent,
+      );
+      await compare(root.id, parent);
+      await compare(root.id, child);
+      await compare(parent, child);
+
+      await page.goto(`/traces/${REFUND_TRACE_ID}`);
+      await page.getByTestId("tab-branches").click();
+      const dialog = page.getByTestId("delete-dialog");
+
+      // The fork of the fork: nothing was forked from it, and two comparisons are its own.
+      await page.getByRole("button", { name: `Delete fork-extent-child-${stamp}` }).click();
+      await expect(dialog.getByTestId("delete-extent")).toHaveText(
+        "2 comparisons made with it are deleted too.",
+      );
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+
+      // The fork itself takes its own fork and all three comparisons.
+      await page.getByRole("button", { name: `Delete fork-extent-${stamp}` }).click();
+      const extent = dialog.getByTestId("delete-extent");
+      await expect(extent).toContainText(
+        `The branch forked from it is deleted with it: fork-extent-child-${stamp}.`,
+      );
+      await expect(extent).toContainText("3 comparisons made with these branches are deleted too.");
+      await dialog.getByTestId("confirm-delete").click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("button", { name: `Delete fork-extent-${stamp}` })).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole("button", { name: `Delete fork-extent-child-${stamp}` }),
+      ).toHaveCount(0);
+      const left = await request.get(`${apiUrl}/api/v1/comparisons?branchId=${parent}`);
+      expect(((await left.json()) as { items: unknown[] }).items).toEqual([]);
+    } finally {
+      // Gone already when the test got that far.
+      await request.delete(`${apiUrl}/api/v1/branches/${parent}`);
+    }
+  });
+
   test("the execution tree can be filtered by name or type", async ({ page }) => {
     await openRefundTrace(page);
     const nodes = page.locator('[data-testid="event-node"]');

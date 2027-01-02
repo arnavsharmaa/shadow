@@ -621,7 +621,7 @@ export const api = {
     traceId: string,
     filter: { outcome?: "changed" | "same"; stale?: "true" | "false" } = {},
   ) =>
-    request<{ items: Comparison[] }>(
+    request<{ items: Comparison[]; nextCursor?: string | null }>(
       "GET",
       `/api/v1/comparisons${query({ traceId, limit: 100, ...filter })}`,
     ),

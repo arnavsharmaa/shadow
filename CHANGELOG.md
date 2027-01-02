@@ -11,6 +11,9 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Added
 
+- The delete dialog of the Branches tab says what goes with the branch: which branches were
+  forked from it, and how many comparisons were made with it or with them. It used to say only
+  that forks and comparisons are removed.
 - `shadow comparisons delete --outdated [--trace <traceId>] --yes` deletes every comparison
   that a later replay of one of its branches has overtaken, for one trace or across traces.
   Without `--yes` it says how many there are and deletes nothing.

@@ -1,6 +1,7 @@
 "use client";
 
 import { api } from "@/lib/api";
+import { deletionExtent, describeComparisonLoss } from "@/lib/branches";
 import { classNames, duration, money } from "@/lib/format";
 import { describeReplay, lastReplays, replayBlockers } from "@/lib/replays";
 import { buildBranchTree, type BranchTreeNode } from "@shadow/core";
@@ -52,6 +53,12 @@ export function BranchGraph({
     queryFn: () => api.replays(trace.id),
   });
   const lastReplay = useMemo(() => lastReplays(replays.data?.items ?? []), [replays.data]);
+  // The comparisons of the trace, as the tab's count already asked for them: the delete dialog
+  // says how many go with the branch.
+  const comparisons = useQuery({
+    queryKey: ["comparisons", trace.id],
+    queryFn: () => api.comparisons(trace.id),
+  });
   const [replaying, setReplaying] = useState<string | null>(null);
   const [replayError, setReplayError] = useState<{ branchId: string; message: string } | null>(
     null,
@@ -84,6 +91,11 @@ export function BranchGraph({
     roots.forEach((r) => visit(r, 0, null));
     return out;
   }, [branches]);
+
+  const extent = useMemo(
+    () => (deleting ? deletionExtent(deleting, branches, comparisons.data?.items ?? []) : null),
+    [deleting, branches, comparisons.data],
+  );
 
   const width = (Math.max(...placed.map((p) => p.column)) + 1) * COL + 40;
   const height = placed.length * ROW + 20;
@@ -353,10 +365,31 @@ export function BranchGraph({
       >
         <div className="space-y-3 p-4 text-[12px]">
           <p>
-            Delete <span className="mono font-semibold">{deleting?.name}</span> and all branches
-            forked from it? Its replayed events and comparisons are removed. The original execution
-            is not affected.
+            Delete <span className="mono font-semibold">{deleting?.name}</span>? Its replayed events
+            are removed. The original execution is not affected.
           </p>
+          {extent && (
+            <ul className="list-disc space-y-0.5 pl-4 text-fg-muted" data-testid="delete-extent">
+              {extent.forks.length > 0 && (
+                <li>
+                  {extent.forks.length === 1
+                    ? "The branch forked from it is deleted with it: "
+                    : `The ${extent.forks.length} branches forked from it are deleted with it: `}
+                  <span className="mono break-words">
+                    {extent.forks.map((b) => b.name).join(", ")}
+                  </span>
+                  .
+                </li>
+              )}
+              <li>
+                {describeComparisonLoss(
+                  comparisons.data ? extent.comparisons : null,
+                  (comparisons.data?.nextCursor ?? null) !== null,
+                  extent.forks.length > 0,
+                )}
+              </li>
+            </ul>
+          )}
           {error && (
             <p role="alert" className="text-err">
               {error}
