@@ -202,26 +202,44 @@ export function MatrixDialog({ open, onClose, traceId, branch, event, onDone }: 
             </thead>
             <tbody>
               {results.map((v) => (
-                <tr key={v.branch.id} className="border-t border-border" data-testid="matrix-row">
+                <tr
+                  key={v.branch.id}
+                  className="border-t border-border align-top"
+                  data-testid="matrix-row"
+                  data-replay-status={v.replay.status}
+                >
                   <td className="mono py-1.5 pr-3">{v.name}</td>
-                  <td className="py-1.5 pr-3">
-                    <Badge tone={outcomeTone(v.outcome.target?.kind)}>
-                      {v.outcome.target?.label ?? v.replay.status}
-                    </Badge>{" "}
-                    {v.outcome.changed ? (
-                      <Badge tone="warn">changed</Badge>
-                    ) : (
-                      <span className="text-fg-faint">same</span>
-                    )}
-                  </td>
-                  <td className="py-1.5 pr-3 text-fg-muted">
-                    {v.firstDivergence
-                      ? `#${v.firstDivergence.sequence} ${v.firstDivergence.summary}`
-                      : "identical"}
-                  </td>
-                  <td className="py-1.5 pr-3 text-right tabular">
-                    {money(v.deltas.totalEstimatedCost)}
-                  </td>
+                  {v.replay.status === "failed" ? (
+                    // The replay stopped part of the way, so the fork has no outcome of its own:
+                    // a missing outcome is not a changed one, and the reason is what matters.
+                    <td colSpan={3} className="py-1.5 pr-3">
+                      <Badge tone="err">replay failed</Badge>{" "}
+                      <span className="break-words text-err" data-testid="matrix-replay-error">
+                        {v.replay.error ?? "the replay did not finish"}
+                      </span>
+                    </td>
+                  ) : (
+                    <>
+                      <td className="py-1.5 pr-3">
+                        <Badge tone={outcomeTone(v.outcome.target?.kind)}>
+                          {v.outcome.target?.label ?? v.replay.status}
+                        </Badge>{" "}
+                        {v.outcome.changed ? (
+                          <Badge tone="warn">changed</Badge>
+                        ) : (
+                          <span className="text-fg-faint">same</span>
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-3 text-fg-muted">
+                        {v.firstDivergence
+                          ? `#${v.firstDivergence.sequence} ${v.firstDivergence.summary}`
+                          : "identical"}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right tabular">
+                        {money(v.deltas.totalEstimatedCost)}
+                      </td>
+                    </>
+                  )}
                   <td className="py-1.5 text-right">
                     <Link
                       href={`/traces/${encodeURIComponent(traceId)}/compare?comparison=${encodeURIComponent(v.comparisonId)}`}

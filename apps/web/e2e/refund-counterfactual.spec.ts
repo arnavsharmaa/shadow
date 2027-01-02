@@ -975,6 +975,42 @@ test.describe("Refund agent: rewind, fork, replay, compare", () => {
     await expect(page.getByTestId("target-branch-name")).toHaveText("refundLimit=100");
   });
 
+  test("a scenario matrix says why a variant's replay failed", async ({ page }) => {
+    // The dialog has no field for a replay budget, so one is added to what it sends: every
+    // replay of this matrix then stops after two events, as it would over a real budget.
+    await page.route("**/forks/matrix", async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      await route.continue({ postData: JSON.stringify({ ...body, budget: { maxEvents: 2 } }) });
+    });
+    await openRefundTrace(page);
+    await page
+      .locator(
+        '[data-testid="event-node"][data-event-type="tool.request"][data-event-name="refund_order"]',
+      )
+      .click();
+    await page.getByTestId("open-matrix").click();
+    const dialog = page.getByTestId("matrix-dialog");
+    await dialog.getByTestId("matrix-axis").selectOption("context");
+    await dialog.getByTestId("matrix-key").fill("refundLimit");
+    await dialog.getByTestId("matrix-values").fill("75");
+    await dialog.getByTestId("run-matrix").click();
+    const row = dialog.locator('[data-testid="matrix-row"]');
+    await expect(row).toHaveCount(1, { timeout: 60_000 });
+    await expect(row).toHaveAttribute("data-replay-status", "failed");
+    await expect(row).toContainText("refundLimit=75");
+    await expect(row).toContainText("replay failed");
+    await expect(row.getByTestId("matrix-replay-error")).toContainText(
+      "replay budget exceeded: maxEvents 2",
+    );
+    // A fork without an outcome is not one whose outcome changed.
+    await expect(row).not.toContainText("changed");
+    await expect(row).not.toContainText("identical");
+    // What it did until then can still be compared.
+    await row.getByRole("link", { name: "Compare" }).click();
+    await expect(page.getByTestId("comparison-view")).toBeVisible();
+    await expect(page.getByTestId("target-branch-name")).toHaveText("refundLimit=75");
+  });
+
   test("every tab of the trace page can be reached in a narrow window", async ({ page }) => {
     // The left panel is at its narrowest from here down; its tabs used to be cut off there.
     for (const width of [1280, 1024]) {

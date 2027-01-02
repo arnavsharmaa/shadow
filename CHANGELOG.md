@@ -813,6 +813,10 @@ migration (see `docs/concepts/schema-versioning.md`).
 
 ### Fixed
 
+- The scenario matrix dialog says why a variant's replay failed. Such a variant was listed
+  with a `failed` badge next to `changed`, as if the override had changed the outcome, and
+  the reason (over budget, a history mismatch, a replay that could not be run or timed out)
+  was nowhere in the dialog.
 - A scenario matrix or batch counterfactual no longer fails as a whole when one of its replays
   cannot be run (the agent's adapters cannot be created, its events cannot be stored) or is
   abandoned after the time limit. The request answered with that error, `500` in the first
